@@ -50,6 +50,7 @@ _ROUTES = {
     "MEModelCalibrationResult": "memodel-calibration-result",
     "MTypeClassification": "mtype-classification",
     "MTypeClass": "mtype",
+    "OpticalPhysiologyRecording": "optical-physiology-recording",
     "Organization": "organization",
     "Person": "person",
     "Publication": "publication",

@@ -70,13 +70,13 @@
       "lifecycle_status": "active",
       "measurements": [
         {
-          "id": 1516,
+          "id": 676,
           "name": "minimum",
           "unit": "\u03bcm",
           "value": 1.23
         },
         {
-          "id": 1517,
+          "id": 677,
           "name": "maximum",
           "unit": "\u03bcm",
           "value": 2.45
@@ -197,13 +197,13 @@
       "lifecycle_status": "active",
       "measurements": [
         {
-          "id": 1512,
+          "id": 672,
           "name": "minimum",
           "unit": "\u03bcm",
           "value": 1.23
         },
         {
-          "id": 1513,
+          "id": 673,
           "name": "maximum",
           "unit": "\u03bcm",
           "value": 2.45
@@ -324,13 +324,13 @@
       "lifecycle_status": "active",
       "measurements": [
         {
-          "id": 1508,
+          "id": 668,
           "name": "minimum",
           "unit": "\u03bcm",
           "value": 1.23
         },
         {
-          "id": 1509,
+          "id": 669,
           "name": "maximum",
           "unit": "\u03bcm",
           "value": 2.45

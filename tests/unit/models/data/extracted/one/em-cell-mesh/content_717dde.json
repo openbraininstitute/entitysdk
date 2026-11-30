@@ -18,7 +18,7 @@
   "created_by": {
     "creation_date": "2025-01-01T00:00:00Z",
     "id": "00000000-0000-4000-8000-000001234678",
-    "pref_label": "jd courcol",
+    "pref_label": "Regular User With Different Project Id",
     "update_date": "2025-01-01T00:00:00Z"
   },
   "creation_date": "2025-01-01T00:00:00Z",
@@ -37,7 +37,7 @@
   "lifecycle_status": "active",
   "mesh_type": "static",
   "mtypes": [],
-  "name": "mesh-name-7b963759",
+  "name": "mesh-name",
   "notice_text": null,
   "published_in": null,
   "release_version": 1,
@@ -78,7 +78,7 @@
   "updated_by": {
     "creation_date": "2025-01-01T00:00:00Z",
     "id": "00000000-0000-4000-8000-000001234678",
-    "pref_label": "jd courcol",
+    "pref_label": "Regular User With Different Project Id",
     "update_date": "2025-01-01T00:00:00Z"
   }
 }

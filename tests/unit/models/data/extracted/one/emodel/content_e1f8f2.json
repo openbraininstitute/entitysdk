@@ -21,7 +21,7 @@
     "update_date": "2025-01-01T00:00:00Z"
   },
   "creation_date": "2025-01-01T00:00:00Z",
-  "description": "emodel-desc-7",
+  "description": "emodel-desc-3",
   "etypes": [],
   "exemplar_morphology": {
     "cell_morphology_protocol": {
@@ -197,14 +197,14 @@
   "iteration": "test iteration",
   "lifecycle_status": "active",
   "mtypes": [],
-  "name": "e-7",
-  "score": 70.0,
+  "name": "e-3",
+  "score": 30.0,
   "seed": -1,
   "species": {
     "creation_date": "2025-01-01T00:00:00Z",
     "id": "00000000-0000-4000-8000-000001234678",
-    "name": "TestSpecies1",
-    "taxonomy_id": "1",
+    "name": "TestSpecies0",
+    "taxonomy_id": "0",
     "update_date": "2025-01-01T00:00:00Z"
   },
   "strain": null,

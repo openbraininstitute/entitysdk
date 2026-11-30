@@ -259,8 +259,8 @@
   ],
   "facets": null,
   "pagination": {
-    "page": 1,
-    "page_size": 30,
-    "total_items": 1
+    "page": 2,
+    "page_size": 3,
+    "total_items": 4
   }
 }

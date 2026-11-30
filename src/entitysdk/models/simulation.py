@@ -15,4 +15,7 @@ class Simulation(NameDescriptionMixin, Entity):
     entity_id: ID
     scan_parameters: dict
     number_neurons: int
+    number_synapses: int = 0
+    number_synapses_in_replay: int = 0
+    number_spikes_in_replay: int = 0
     recording_arrays: list[SimulatableExtracellularRecordingArray] = []

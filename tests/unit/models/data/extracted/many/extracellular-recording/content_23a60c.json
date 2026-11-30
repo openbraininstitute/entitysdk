@@ -25,7 +25,7 @@
       },
       "creation_date": "2025-01-01T00:00:00Z",
       "description": "my-description",
-      "duration": 600.0,
+      "duration": 10.0,
       "experiment_date": null,
       "id": "00000000-0000-4000-8000-000001234678",
       "license": {
@@ -37,10 +37,10 @@
         "update_date": "2025-01-01T00:00:00Z"
       },
       "lifecycle_status": "active",
-      "name": "recording-0",
+      "name": "recording-2",
       "notice_text": null,
       "published_in": null,
-      "sampling_frequency": 30000.0,
+      "sampling_frequency": 20000.0,
       "subject": {
         "age_max": null,
         "age_min": null,
