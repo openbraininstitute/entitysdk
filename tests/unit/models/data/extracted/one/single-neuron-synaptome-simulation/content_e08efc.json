@@ -1,7 +1,7 @@
 {
   "assets": [],
   "authorized_project_id": "00000000-0000-4000-8000-000001234678",
-  "authorized_public": false,
+  "authorized_public": true,
   "brain_region": {
     "acronym": "acronym64",
     "annotation_value": 64,
@@ -17,7 +17,7 @@
   "created_by": {
     "creation_date": "2025-01-01T00:00:00Z",
     "id": "00000000-0000-4000-8000-000001234678",
-    "pref_label": "jd courcol",
+    "pref_label": "Regular User With Different Project Id",
     "update_date": "2025-01-01T00:00:00Z"
   },
   "creation_date": "2025-01-01T00:00:00Z",
@@ -27,14 +27,14 @@
     "soma[0]"
   ],
   "lifecycle_status": "active",
-  "name": "my-sim",
+  "name": "Public u2/0",
   "recording_location": [
     "soma[0]_0.5"
   ],
   "seed": 1,
   "synaptome": {
     "authorized_project_id": "00000000-0000-4000-8000-000001234678",
-    "authorized_public": false,
+    "authorized_public": true,
     "creation_date": "2025-01-01T00:00:00Z",
     "description": "my-synaptome-description",
     "id": "00000000-0000-4000-8000-000001234678",
@@ -49,7 +49,7 @@
   "updated_by": {
     "creation_date": "2025-01-01T00:00:00Z",
     "id": "00000000-0000-4000-8000-000001234678",
-    "pref_label": "jd courcol",
+    "pref_label": "Regular User With Different Project Id",
     "update_date": "2025-01-01T00:00:00Z"
   }
 }

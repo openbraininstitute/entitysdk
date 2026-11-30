@@ -81,16 +81,21 @@ class ApiErrorCode(StrEnum):
     ENTITY_DUPLICATED = "ENTITY_DUPLICATED"
     ASSET_NOT_FOUND = "ASSET_NOT_FOUND"
     ASSET_DUPLICATED = "ASSET_DUPLICATED"
+    ASSET_DIRECTORY_FILE_DUPLICATED = "ASSET_DIRECTORY_FILE_DUPLICATED"
     ASSET_INVALID_FILE = "ASSET_INVALID_FILE"
     ASSET_MISSING_PATH = "ASSET_MISSING_PATH"
     ASSET_INVALID_PATH = "ASSET_INVALID_PATH"
     ASSET_NOT_A_DIRECTORY = "ASSET_NOT_A_DIRECTORY"
+    ASSET_NOT_APPENDABLE = "ASSET_NOT_APPENDABLE"
+    ASSET_NOT_REPLACEABLE = "ASSET_NOT_REPLACEABLE"
+    ASSET_VERSION_MISMATCH = "ASSET_VERSION_MISMATCH"
     ASSET_INVALID_SCHEMA = "ASSET_INVALID_SCHEMA"
     ASSET_INVALID_CONTENT_TYPE = "ASSET_INVALID_CONTENT_TYPE"
     ASSET_UPLOAD_INCOMPLETE = "ASSET_UPLOAD_INCOMPLETE"
     ASSET_UPLOAD_INCONSISTENT_SIZE = "ASSET_UPLOAD_INCONSISTENT_SIZE"
     ASSET_NOT_UPLOADING = "ASSET_NOT_UPLOADING"
     ASSET_VIRTUAL_LAB_ID_NOT_FOUND = "ASSET_VIRTUAL_LAB_ID_NOT_FOUND"
+    PROJECT_NOT_FOUND = "PROJECT_NOT_FOUND"
     ION_NAME_NOT_FOUND = "ION_NAME_NOT_FOUND"
     S3_CANNOT_CREATE_PRESIGNED_URL = "S3_CANNOT_CREATE_PRESIGNED_URL"
     OPENAI_API_KEY_MISSING = "OPENAI_API_KEY_MISSING"
@@ -461,6 +466,7 @@ class EntityRoute(StrEnum):
     research_log = "research-log"
     extracellular_recording = "extracellular-recording"
     generic_dataset = "generic-dataset"
+    optical_physiology_recording = "optical-physiology-recording"
 
 
 class EntityType(StrEnum):
@@ -508,6 +514,7 @@ class EntityType(StrEnum):
     research_log = "research_log"
     extracellular_recording = "extracellular_recording"
     generic_dataset = "generic_dataset"
+    optical_physiology_recording = "optical_physiology_recording"
 
 
 class EntityTypeWithBrainRegion(StrEnum):
@@ -528,6 +535,7 @@ class EntityTypeWithBrainRegion(StrEnum):
     ion_channel_recording = "ion_channel_recording"
     me_type_density = "me_type_density"
     memodel = "memodel"
+    optical_physiology_recording = "optical_physiology_recording"
     scientific_artifact = "scientific_artifact"
     single_neuron_simulation = "single_neuron_simulation"
     single_neuron_synaptome = "single_neuron_synaptome"
@@ -589,6 +597,17 @@ class GenericDatasetReadExpand(StrEnum):
     used_by_derivations_research_log_input = "used_by_derivations:research_log_input"
     used_by_derivations_research_log_output = "used_by_derivations:research_log_output"
     used_by_derivations_unspecified = "used_by_derivations:unspecified"
+
+
+class ImagingModality(StrEnum):
+    widefield = "widefield"
+    confocal = "confocal"
+    two_photon = "two_photon"
+    three_photon = "three_photon"
+    light_sheet = "light_sheet"
+    miniscope = "miniscope"
+    fiber_photometry = "fiber_photometry"
+    other = "other"
 
 
 class IonChannelModelExpandedExpand(StrEnum):
@@ -706,6 +725,22 @@ class ModifiedMorphologyMethodType(StrEnum):
     mix_and_match = "mix_and_match"
     mousified = "mousified"
     ratified = "ratified"
+
+
+class OpticalPhysiologyRecordingReadExpand(StrEnum):
+    generated_from_derivations = "generated_from_derivations"
+    generated_from_derivations_unspecified = "generated_from_derivations:unspecified"
+    used_by_derivations = "used_by_derivations"
+    used_by_derivations_research_log_input = "used_by_derivations:research_log_input"
+    used_by_derivations_research_log_output = "used_by_derivations:research_log_output"
+    used_by_derivations_unspecified = "used_by_derivations:unspecified"
+
+
+class OpticalRecordingOrigin(StrEnum):
+    in_vivo = "in_vivo"
+    in_vitro = "in_vitro"
+    in_silico = "in_silico"
+    unknown = "unknown"
 
 
 class PublicationType(StrEnum):

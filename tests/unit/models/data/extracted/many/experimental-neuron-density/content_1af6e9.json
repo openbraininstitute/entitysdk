@@ -37,13 +37,13 @@
       "lifecycle_status": "active",
       "measurements": [
         {
-          "id": 1500,
+          "id": 660,
           "name": "minimum",
           "unit": "\u03bcm",
           "value": 1.23
         },
         {
-          "id": 1501,
+          "id": 661,
           "name": "maximum",
           "unit": "\u03bcm",
           "value": 1.45
@@ -129,13 +129,13 @@
       "lifecycle_status": "active",
       "measurements": [
         {
-          "id": 1498,
+          "id": 658,
           "name": "minimum",
           "unit": "\u03bcm",
           "value": 1.23
         },
         {
-          "id": 1499,
+          "id": 659,
           "name": "maximum",
           "unit": "\u03bcm",
           "value": 1.45

@@ -13,10 +13,10 @@
       },
       "creation_date": "2025-01-01T00:00:00Z",
       "data_payload": {},
-      "description": "description-2",
+      "description": "task-result-description",
       "id": "00000000-0000-4000-8000-000001234678",
       "lifecycle_status": "active",
-      "name": "name-2",
+      "name": "Private u1/1",
       "task_result_type": "circuit_extraction__circuit",
       "type": "task_result",
       "update_date": "2025-01-01T00:00:00Z",
@@ -40,10 +40,10 @@
       },
       "creation_date": "2025-01-01T00:00:00Z",
       "data_payload": {},
-      "description": "description-1",
+      "description": "task-result-description",
       "id": "00000000-0000-4000-8000-000001234678",
       "lifecycle_status": "active",
-      "name": "name-1",
+      "name": "Private u1/0",
       "task_result_type": "circuit_extraction__circuit",
       "type": "task_result",
       "update_date": "2025-01-01T00:00:00Z",
@@ -58,7 +58,7 @@
   "facets": null,
   "pagination": {
     "page": 1,
-    "page_size": 2,
-    "total_items": 3
+    "page_size": 30,
+    "total_items": 2
   }
 }

@@ -70,13 +70,13 @@
       "lifecycle_status": "active",
       "measurements": [
         {
-          "id": 1520,
+          "id": 680,
           "name": "minimum",
           "unit": "\u03bcm",
           "value": 1.23
         },
         {
-          "id": 1521,
+          "id": 681,
           "name": "maximum",
           "unit": "\u03bcm",
           "value": 2.45
@@ -195,13 +195,13 @@
       "lifecycle_status": "active",
       "measurements": [
         {
-          "id": 1526,
+          "id": 686,
           "name": "minimum",
           "unit": "\u03bcm",
           "value": 1.23
         },
         {
-          "id": 1527,
+          "id": 687,
           "name": "maximum",
           "unit": "\u03bcm",
           "value": 2.45
@@ -322,13 +322,13 @@
       "lifecycle_status": "active",
       "measurements": [
         {
-          "id": 1524,
+          "id": 684,
           "name": "minimum",
           "unit": "\u03bcm",
           "value": 1.23
         },
         {
-          "id": 1525,
+          "id": 685,
           "name": "maximum",
           "unit": "\u03bcm",
           "value": 2.45
@@ -447,13 +447,13 @@
       "lifecycle_status": "active",
       "measurements": [
         {
-          "id": 1522,
+          "id": 682,
           "name": "minimum",
           "unit": "\u03bcm",
           "value": 1.23
         },
         {
-          "id": 1523,
+          "id": 683,
           "name": "maximum",
           "unit": "\u03bcm",
           "value": 2.45
@@ -572,13 +572,13 @@
       "lifecycle_status": "active",
       "measurements": [
         {
-          "id": 1530,
+          "id": 690,
           "name": "minimum",
           "unit": "\u03bcm",
           "value": 1.23
         },
         {
-          "id": 1531,
+          "id": 691,
           "name": "maximum",
           "unit": "\u03bcm",
           "value": 2.45
@@ -699,13 +699,13 @@
       "lifecycle_status": "active",
       "measurements": [
         {
-          "id": 1528,
+          "id": 688,
           "name": "minimum",
           "unit": "\u03bcm",
           "value": 1.23
         },
         {
-          "id": 1529,
+          "id": 689,
           "name": "maximum",
           "unit": "\u03bcm",
           "value": 2.45

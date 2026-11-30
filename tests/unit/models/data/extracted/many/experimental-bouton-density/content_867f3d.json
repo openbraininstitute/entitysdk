@@ -58,31 +58,31 @@
       "lifecycle_status": "active",
       "measurements": [
         {
-          "id": 1418,
+          "id": 576,
           "name": "minimum",
           "unit": "\u03bcm",
           "value": 1.23
         },
         {
-          "id": 1419,
+          "id": 577,
           "name": "maximum",
           "unit": "\u03bcm",
           "value": 2.45
         },
         {
-          "id": 1420,
+          "id": 578,
           "name": "mean",
           "unit": "1/\u03bcm",
           "value": 60.0
         },
         {
-          "id": 1421,
+          "id": 579,
           "name": "standard_error",
           "unit": "1/\u03bcm",
           "value": 6.0
         },
         {
-          "id": 1422,
+          "id": 580,
           "name": "sample_size",
           "unit": "dimensionless",
           "value": 600.0
@@ -193,31 +193,31 @@
       "lifecycle_status": "active",
       "measurements": [
         {
-          "id": 1413,
+          "id": 571,
           "name": "minimum",
           "unit": "\u03bcm",
           "value": 1.23
         },
         {
-          "id": 1414,
+          "id": 572,
           "name": "maximum",
           "unit": "\u03bcm",
           "value": 2.45
         },
         {
-          "id": 1415,
+          "id": 573,
           "name": "mean",
           "unit": "1/\u03bcm",
           "value": 40.0
         },
         {
-          "id": 1416,
+          "id": 574,
           "name": "standard_error",
           "unit": "1/\u03bcm",
           "value": 4.0
         },
         {
-          "id": 1417,
+          "id": 575,
           "name": "sample_size",
           "unit": "dimensionless",
           "value": 400.0
@@ -326,31 +326,31 @@
       "lifecycle_status": "active",
       "measurements": [
         {
-          "id": 1408,
+          "id": 566,
           "name": "minimum",
           "unit": "\u03bcm",
           "value": 1.23
         },
         {
-          "id": 1409,
+          "id": 567,
           "name": "maximum",
           "unit": "\u03bcm",
           "value": 2.45
         },
         {
-          "id": 1410,
+          "id": 568,
           "name": "mean",
           "unit": "1/\u03bcm",
           "value": 50.0
         },
         {
-          "id": 1411,
+          "id": 569,
           "name": "standard_error",
           "unit": "1/\u03bcm",
           "value": 5.0
         },
         {
-          "id": 1412,
+          "id": 570,
           "name": "sample_size",
           "unit": "dimensionless",
           "value": 500.0
@@ -461,31 +461,31 @@
       "lifecycle_status": "active",
       "measurements": [
         {
-          "id": 1403,
+          "id": 561,
           "name": "minimum",
           "unit": "\u03bcm",
           "value": 1.23
         },
         {
-          "id": 1404,
+          "id": 562,
           "name": "maximum",
           "unit": "\u03bcm",
           "value": 2.45
         },
         {
-          "id": 1405,
+          "id": 563,
           "name": "mean",
           "unit": "1/\u03bcm",
           "value": 20.0
         },
         {
-          "id": 1406,
+          "id": 564,
           "name": "standard_error",
           "unit": "1/\u03bcm",
           "value": 2.0
         },
         {
-          "id": 1407,
+          "id": 565,
           "name": "sample_size",
           "unit": "dimensionless",
           "value": 200.0
@@ -594,31 +594,31 @@
       "lifecycle_status": "active",
       "measurements": [
         {
-          "id": 1398,
+          "id": 556,
           "name": "minimum",
           "unit": "\u03bcm",
           "value": 1.23
         },
         {
-          "id": 1399,
+          "id": 557,
           "name": "maximum",
           "unit": "\u03bcm",
           "value": 2.45
         },
         {
-          "id": 1400,
+          "id": 558,
           "name": "mean",
           "unit": "1/\u03bcm",
           "value": 30.0
         },
         {
-          "id": 1401,
+          "id": 559,
           "name": "standard_error",
           "unit": "1/\u03bcm",
           "value": 3.0
         },
         {
-          "id": 1402,
+          "id": 560,
           "name": "sample_size",
           "unit": "dimensionless",
           "value": 300.0
@@ -729,31 +729,31 @@
       "lifecycle_status": "active",
       "measurements": [
         {
-          "id": 1393,
+          "id": 551,
           "name": "minimum",
           "unit": "\u03bcm",
           "value": 1.23
         },
         {
-          "id": 1394,
+          "id": 552,
           "name": "maximum",
           "unit": "\u03bcm",
           "value": 2.45
         },
         {
-          "id": 1395,
+          "id": 553,
           "name": "mean",
           "unit": "1/\u03bcm",
           "value": 10.0
         },
         {
-          "id": 1396,
+          "id": 554,
           "name": "standard_error",
           "unit": "1/\u03bcm",
           "value": 1.0
         },
         {
-          "id": 1397,
+          "id": 555,
           "name": "sample_size",
           "unit": "dimensionless",
           "value": 100.0

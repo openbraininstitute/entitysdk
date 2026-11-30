@@ -5,13 +5,13 @@
       "authorized_project_id": "00000000-0000-4000-8000-000001234678",
       "authorized_public": false,
       "brain_region": {
-        "acronym": "acronym-1",
-        "annotation_value": 1,
+        "acronym": "acronym-5",
+        "annotation_value": 5,
         "color_hex_triplet": "FF0000",
         "creation_date": "2025-01-01T00:00:00Z",
         "hierarchy_id": "00000000-0000-4000-8000-000001234678",
         "id": "00000000-0000-4000-8000-000001234678",
-        "name": "region-1",
+        "name": "region-5",
         "parent_structure_id": null,
         "update_date": "2025-01-01T00:00:00Z"
       },
@@ -58,47 +58,47 @@
       "lifecycle_status": "active",
       "measurements": [
         {
-          "id": 1398,
+          "id": 516,
           "name": "minimum",
           "unit": "\u03bcm",
           "value": 1.23
         },
         {
-          "id": 1399,
+          "id": 517,
           "name": "maximum",
           "unit": "\u03bcm",
           "value": 2.45
         },
         {
-          "id": 1400,
+          "id": 518,
           "name": "mean",
           "unit": "1/\u03bcm",
-          "value": 30.0
+          "value": 60.0
         },
         {
-          "id": 1401,
+          "id": 519,
           "name": "standard_error",
           "unit": "1/\u03bcm",
-          "value": 3.0
+          "value": 6.0
         },
         {
-          "id": 1402,
+          "id": 520,
           "name": "sample_size",
           "unit": "dimensionless",
-          "value": 300.0
+          "value": 600.0
         }
       ],
       "mtypes": [
         {
-          "alt_label": "m1",
+          "alt_label": "m5",
           "creation_date": "2025-01-01T00:00:00Z",
           "definition": "d",
           "id": "00000000-0000-4000-8000-000001234678",
-          "pref_label": "m1",
+          "pref_label": "m5",
           "update_date": "2025-01-01T00:00:00Z"
         }
       ],
-      "name": "d-1",
+      "name": "d-2",
       "subject": {
         "age_max": null,
         "age_min": null,
@@ -110,13 +110,13 @@
         "description": "my-description",
         "id": "00000000-0000-4000-8000-000001234678",
         "lifecycle_status": "active",
-        "name": "subject-1",
+        "name": "subject-5",
         "sex": "female",
         "species": {
           "creation_date": "2025-01-01T00:00:00Z",
           "id": "00000000-0000-4000-8000-000001234678",
-          "name": "species-1",
-          "taxonomy_id": "taxonomy-1",
+          "name": "species-2",
+          "taxonomy_id": "taxonomy-2",
           "update_date": "2025-01-01T00:00:00Z"
         },
         "strain": null,
@@ -193,31 +193,31 @@
       "lifecycle_status": "active",
       "measurements": [
         {
-          "id": 1403,
+          "id": 501,
           "name": "minimum",
           "unit": "\u03bcm",
           "value": 1.23
         },
         {
-          "id": 1404,
+          "id": 502,
           "name": "maximum",
           "unit": "\u03bcm",
           "value": 2.45
         },
         {
-          "id": 1405,
+          "id": 503,
           "name": "mean",
           "unit": "1/\u03bcm",
           "value": 20.0
         },
         {
-          "id": 1406,
+          "id": 504,
           "name": "standard_error",
           "unit": "1/\u03bcm",
           "value": 2.0
         },
         {
-          "id": 1407,
+          "id": 505,
           "name": "sample_size",
           "unit": "dimensionless",
           "value": 200.0
