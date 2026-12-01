@@ -219,6 +219,27 @@ def multipart_upload_initiate_endpoint_directory(
     return f"{base_url}/assets/directory/multipart-upload/initiate"
 
 
+def directory_add_files_endpoint(
+    *,
+    api_url: str,
+    entity_id: str | ID,
+    entity_type: type[Entity],
+    asset_id: str | ID,
+) -> str:
+    """Return the endpoint that adds files to an existing directory asset.
+
+    entitycore exposes this on the user route. The caller needs write access to the entity.
+    """
+    base_url = get_assets_endpoint(
+        api_url=api_url,
+        entity_type=entity_type,
+        entity_id=entity_id,
+        asset_id=asset_id,
+        admin=False,
+    )
+    return f"{base_url}/directory/add"
+
+
 def multipart_upload_complete_endpoint_directory(
     *,
     api_url: str,

@@ -481,6 +481,96 @@ class Client:
         )
 
     @validate_call
+    def replace_file(
+        self,
+        *,
+        entity_id: ID,
+        entity_type: type[Entity],
+        asset_id: ID,
+        file_path: os.PathLike,
+        file_content_type: ContentType,
+        expected_sha256: str,
+    ) -> Asset:
+        """Replace the content of a file asset.
+
+        The asset id, path, and label stay the same. ``expected_sha256`` is the digest of the
+        content last read. The backend writes the new bytes only when that digest is still
+        current. The content type must be the asset's content type. An empty file clears the
+        content.
+
+        The call uses the admin route. The caller must be a service admin, and the asset's
+        label must allow replacing that content type. A file larger than 150 MiB is refused.
+
+        Args:
+            entity_id: Resource id of the entity.
+            entity_type: Type of the entity.
+            asset_id: Id of the file asset to replace.
+            file_path: Path to the local file to upload.
+            file_content_type: MIME content type of the asset.
+            expected_sha256: SHA-256 hex digest of the content last read.
+
+        Returns:
+            The asset with its new size and sha256 digest.
+        """
+        return core.replace_asset_file(
+            api_url=self.api_url,
+            entity_id=entity_id,
+            entity_type=entity_type,
+            asset_id=asset_id,
+            asset_path=Path(file_path),
+            content_type=file_content_type,
+            expected_sha256=expected_sha256,
+            http_client=self._http_client,
+            token_manager=self._token_manager,
+        )
+
+    def replace_content(
+        self,
+        *,
+        entity_id: ID,
+        entity_type: type[Entity],
+        asset_id: ID,
+        file_content: BytesOrStream,
+        file_name: str,
+        file_content_type: ContentType,
+        expected_sha256: str,
+    ) -> Asset:
+        """Replace the content of a file asset from bytes or a stream.
+
+        The asset id, path, and label stay the same. ``expected_sha256`` is the digest of the
+        content last read. The backend writes the new bytes only when that digest is still
+        current. The content type must be the asset's content type. An empty body clears the
+        content.
+
+        The call uses the admin route. The caller must be a service admin, and the asset's
+        label must allow replacing that content type. A body larger than 150 MiB is refused.
+
+        Args:
+            entity_id: Resource id of the entity.
+            entity_type: Type of the entity.
+            asset_id: Id of the file asset to replace.
+            file_content: File-like object or bytes containing the new content.
+            file_name: File name reported to the backend. The stored path does not change.
+            file_content_type: MIME content type of the asset.
+            expected_sha256: SHA-256 hex digest of the content last read.
+
+        Returns:
+            The asset with its new size and sha256 digest.
+        """
+        return core.replace_asset_content(
+            api_url=self.api_url,
+            entity_id=entity_id,
+            entity_type=entity_type,
+            asset_id=asset_id,
+            asset_content=file_content,
+            file_name=file_name,
+            content_type=file_content_type,
+            expected_sha256=expected_sha256,
+            http_client=self._http_client,
+            token_manager=self._token_manager,
+        )
+
+    @validate_call
     def upload_directory(
         self,
         *,
@@ -528,6 +618,53 @@ class Client:
             token_manager=self._token_manager,
             transfer_config=transfer_config,
             admin=admin,
+        )
+
+    @validate_call
+    def add_directory_files(
+        self,
+        *,
+        entity_id: ID,
+        entity_type: type[Entity],
+        asset_id: ID,
+        paths: dict[os.PathLike, os.PathLike],
+        project_context: ProjectContext | None = None,
+        max_concurrency: int = 10,
+    ) -> Asset:
+        """Add files to an existing directory asset.
+
+        ``paths`` maps each path inside the directory to a local file. The backend returns one
+        presigned URL per file, and the bytes are uploaded directly to storage with the headers
+        it signed. A path that already exists is refused. Each file must be at most 5 GiB.
+        More than 10 files are sent in batches of 10. The directory label must allow new files,
+        and the entity must be private.
+
+        Upload links are short-lived. When an upload fails with HTTP 403, call this again for
+        the files that are still missing. A failure can leave files from an earlier batch
+        already stored.
+
+        Args:
+            entity_id: Resource id of the entity.
+            entity_type: Type of the entity.
+            asset_id: Id of the directory asset.
+            paths: Mapping of paths relative to the directory to local file paths.
+            project_context: Optional project context.
+            max_concurrency: Maximum number of concurrent uploads to storage.
+
+        Returns:
+            The directory asset.
+        """
+        context = self._optional_user_context(override_context=project_context, admin=False)
+        return core.add_directory_files(
+            api_url=self.api_url,
+            entity_id=entity_id,
+            entity_type=entity_type,
+            asset_id=asset_id,
+            paths={Path(relative): Path(local) for relative, local in paths.items()},
+            project_context=context,
+            http_client=self._http_client,
+            token_manager=self._token_manager,
+            max_concurrency=max_concurrency,
         )
 
     @validate_call

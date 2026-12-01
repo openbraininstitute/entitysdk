@@ -28,6 +28,9 @@ from entitysdk.types import ID
 from entitysdk.utils.execution import execute_with_retry
 from entitysdk.utils.filesystem import get_filesize
 from entitysdk.utils.http import (
+    CONNECTION_BACKOFF_BASE,
+    CONNECTION_MAX_ATTEMPTS,
+    CONNECTION_PHASE_EXCEPTIONS,
     ConnectError,
     ConnectTimeout,
     HTTPClient,
@@ -565,3 +568,104 @@ def _complete_upload_directory(
         project_context=project_context,
     )
     return serdes.deserialize_model_json(response.content, Asset)
+
+
+def upload_presigned_files(
+    files: list[tuple[str, Path, str, dict[str, str]]],
+    *,
+    http_client: HTTPClient,
+    max_concurrency: int,
+) -> None:
+    """PUT files to presigned URLs.
+
+    Each item is ``(relative_path, file_path, url, headers)``. The headers are part of the
+    signature and are sent unchanged, with the signed ``Content-Length``, so the body is not
+    chunked.
+
+    A connection failure before the request is sent is retried. A failure after the body may
+    have reached storage is not retried, because a second PUT to the same name is refused.
+
+    Args:
+        files: Files to upload, with the relative path, local path, URL, and signed headers.
+        http_client: HTTP client to use for the uploads.
+        max_concurrency: Maximum number of concurrent uploads.
+
+    Raises:
+        EntitySDKError: If an upload fails.
+    """
+
+    def _upload(item: tuple[str, Path, str, dict[str, str]]) -> None:
+        relative_path, file_path, url, headers = item
+        _put_presigned_file(
+            relative_path=relative_path,
+            file_path=file_path,
+            url=url,
+            headers=headers,
+            http_client=http_client,
+        )
+
+    if max_concurrency > 1 and len(files) > 1:
+        with ThreadPoolExecutor(max_workers=min(max_concurrency, len(files))) as pool:
+            list(pool.map(_upload, files))
+        return
+    for item in files:
+        _upload(item)
+
+
+def _put_presigned_file(
+    *,
+    relative_path: str,
+    file_path: Path,
+    url: str,
+    headers: dict[str, str],
+    http_client: HTTPClient,
+) -> None:
+    """PUT one file to a presigned URL using the signed headers."""
+    content_length = headers.get("Content-Length")
+    if content_length is None:
+        raise EntitySDKError(f"Upload link for {relative_path} is missing Content-Length.")
+    try:
+        size = int(content_length)
+    except ValueError as exc:
+        raise EntitySDKError(
+            f"Upload link for {relative_path} has Content-Length {content_length!r}."
+        ) from exc
+
+    def _send() -> None:
+        body = iter_bytes_chunk(
+            path=file_path,
+            offset=0,
+            size=size,
+            buffer_size=STREAM_DATA_BUFFER_SIZE,
+        )
+        response = http_client.put(
+            url=url,
+            content=body,
+            headers=dict(headers),
+            timeout=TIMEOUT,
+        )
+        response.raise_for_status()
+
+    try:
+        execute_with_retry(
+            _send,
+            max_attempts=CONNECTION_MAX_ATTEMPTS,
+            backoff_base=CONNECTION_BACKOFF_BASE,
+            retry_on=CONNECTION_PHASE_EXCEPTIONS,
+        )
+    except RequestError as exc:
+        raise EntitySDKError(f"Failed to upload {relative_path}: {exc!r}") from exc
+    except HTTPStatusError as exc:
+        message = (
+            f"Failed to upload {relative_path}: HTTP {exc.response.status_code}\n"
+            f"{exc.response.text}"
+        )
+        if exc.response.status_code == 403:
+            message += (
+                "\nThe upload link may have expired. Call add_directory_files again for this file."
+            )
+        elif exc.response.status_code == 412:
+            message += (
+                "\nThe path was created before this upload finished, so the bytes were not written."
+            )
+        raise EntitySDKError(message) from exc
