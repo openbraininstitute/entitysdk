@@ -66,7 +66,7 @@ def validate_filename_component(name: str) -> str:
     return validate_no_control_chars(name)
 
 
-def overlapping_directory_paths(paths: list[str]) -> str | None:
+def find_directory_path_conflicts(paths: list[str]) -> str | None:
     """Return an error message when paths repeat or a file is also a folder."""
     if len(set(paths)) != len(paths):
         return "Filenames must be unique within the directory."

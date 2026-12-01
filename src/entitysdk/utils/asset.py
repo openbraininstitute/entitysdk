@@ -8,8 +8,8 @@ from entitysdk.exception import EntitySDKError
 from entitysdk.models.asset import Asset
 from entitysdk.schemas.asset import DirectoryAddFile, DirectoryAddFilesResponse
 from entitysdk.utils.filesystem import (
+    find_directory_path_conflicts,
     get_filesize,
-    overlapping_directory_paths,
     relative_posix,
 )
 from entitysdk.utils.io import calculate_sha256_digest
@@ -91,7 +91,7 @@ def prepare_directory_add_files(
                 local_path,
             )
         )
-    if message := overlapping_directory_paths([item.path for item, _local in prepared]):
+    if message := find_directory_path_conflicts([item.path for item, _local in prepared]):
         raise EntitySDKError(message)
     return prepared
 
