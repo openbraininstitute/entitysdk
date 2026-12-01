@@ -10,7 +10,7 @@ from entitysdk.models.asset import Asset, AssetWithUploadMeta
 from entitysdk.schemas.base import Schema
 from entitysdk.types import AssetLabel, ContentType
 from entitysdk.utils.filesystem import (
-    overlapping_directory_paths,
+    find_directory_path_conflicts,
     validate_relative_path_str,
 )
 
@@ -159,7 +159,7 @@ class DirectoryAddFilesRequest(Schema):
     @model_validator(mode="after")
     def verify_paths(self):
         """Refuse a repeated path, or a path that is also a folder of another path."""
-        if message := overlapping_directory_paths([file.path for file in self.files]):
+        if message := find_directory_path_conflicts([file.path for file in self.files]):
             raise ValueError(message)
         return self
 
