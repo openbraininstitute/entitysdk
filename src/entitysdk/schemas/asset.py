@@ -1,21 +1,18 @@
 """Asset related schemas."""
 
-import unicodedata
 from pathlib import Path
 from typing import Annotated
 
 from pydantic import AfterValidator, Field, model_validator
 
+from entitysdk.config import settings
 from entitysdk.models.asset import Asset, AssetWithUploadMeta
 from entitysdk.schemas.base import Schema
 from entitysdk.types import AssetLabel, ContentType
-
-# Limits enforced by entitycore. A replace goes through the small-file upload path.
-# A file added to a directory is one storage PUT, which cannot exceed 5 GiB, and each
-# request accepts at most DIRECTORY_ADD_FILES_MAX files.
-ASSET_POST_MAX_SIZE = 150 * 1024**2
-S3_SINGLE_PUT_MAX_SIZE = 5 * 1024**3
-DIRECTORY_ADD_FILES_MAX = 10
+from entitysdk.utils.filesystem import (
+    overlapping_directory_paths,
+    validate_relative_path_str,
+)
 
 
 class DownloadedAssetFile(Schema):
@@ -127,50 +124,6 @@ class MultipartDirectoryUploadResponse(Schema):
     files: list[AssetWithUploadMeta]
 
 
-def validate_no_control_chars(value: str) -> str:
-    """Refuse control characters, which storage and file systems reject."""
-    if any(unicodedata.category(char) == "Cc" for char in value):
-        msg = "Control characters are forbidden in paths."
-        raise ValueError(msg)
-    return value
-
-
-def validate_relative_path_str(path: str) -> str:
-    """Validate a normalized relative path."""
-    candidate = Path(path)
-    if not candidate.parts or candidate.is_absolute() or ".." in candidate.parts:
-        msg = f"Path {path!r} must be relative and must not contain '..'."
-        raise ValueError(msg)
-    if candidate.as_posix() != path:
-        msg = f"Path must be normalized as {candidate.as_posix()!r}."
-        raise ValueError(msg)
-    return validate_no_control_chars(path)
-
-
-def validate_filename_component(name: str) -> str:
-    """Validate a single file name, not a nested path."""
-    candidate = Path(name)
-    if len(candidate.parts) != 1 or candidate.parts[0] in {"..", "/", "."}:
-        msg = f"Invalid file name {name!r}."
-        raise ValueError(msg)
-    if candidate.as_posix() != name:
-        msg = f"Invalid file name {name!r}."
-        raise ValueError(msg)
-    return validate_no_control_chars(name)
-
-
-def overlapping_directory_paths(paths: list[str]) -> str | None:
-    """Return an error message when paths repeat or a file is also a folder."""
-    if len(set(paths)) != len(paths):
-        return "Filenames must be unique within the directory."
-    folders = {
-        parent.as_posix() for path in paths for parent in Path(path).parents if parent != Path(".")
-    }
-    if clashes := sorted(folders.intersection(paths)):
-        return f"These paths are both a file and a folder: {', '.join(clashes)}"
-    return None
-
-
 RelativePathStr = Annotated[str, AfterValidator(validate_relative_path_str)]
 
 
@@ -183,7 +136,7 @@ class DirectoryAddFile(Schema):
         Field(
             description="Exact size in bytes. Storage refuses an upload of any other size.",
             ge=0,
-            le=S3_SINGLE_PUT_MAX_SIZE,
+            le=settings.s3_single_put_max_size,
         ),
     ]
     sha256_digest: Annotated[
@@ -200,7 +153,7 @@ class DirectoryAddFilesRequest(Schema):
 
     files: Annotated[
         list[DirectoryAddFile],
-        Field(min_length=1, max_length=DIRECTORY_ADD_FILES_MAX),
+        Field(min_length=1, max_length=settings.directory_add_files_max),
     ]
 
     @model_validator(mode="after")

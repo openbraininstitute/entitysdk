@@ -1,9 +1,8 @@
 """Core SDK operations."""
 
 import logging
-import re
 from collections.abc import Iterator
-from io import SEEK_END, BufferedReader
+from io import BufferedReader
 from pathlib import Path
 from typing import Literal, TypeVar
 
@@ -34,19 +33,12 @@ from entitysdk.route import (
     get_version_endpoint,
 )
 from entitysdk.schemas.asset import (
-    ASSET_POST_MAX_SIZE,
-    DIRECTORY_ADD_FILES_MAX,
-    S3_SINGLE_PUT_MAX_SIZE,
-    DirectoryAddFile,
     DirectoryAddFilesRequest,
     DirectoryAddFilesResponse,
     MultipartDirectoryFileRequest,
     MultipartDirectoryUploadRequest,
     MultipartDirectoryUploadTransferConfig,
     MultipartUploadTransferConfig,
-    overlapping_directory_paths,
-    validate_filename_component,
-    validate_relative_path_str,
 )
 from entitysdk.schemas.version import APIVersion
 from entitysdk.token_manager import TokenManager
@@ -59,9 +51,15 @@ from entitysdk.types import (
     FetchContentStrategy,
     FetchFileStrategy,
 )
-from entitysdk.utils.asset import resolve_asset_path
+from entitysdk.utils.asset import (
+    ensure_asset_post_size,
+    pair_presigned_uploads,
+    prepare_directory_add_files,
+    resolve_asset_path,
+)
 from entitysdk.utils.filesystem import (
     create_dir,
+    filename_component,
     get_filesize,
     validate_filename_extension_consistency,
 )
@@ -73,7 +71,7 @@ from entitysdk.utils.http import (
     stream_paginated_request,
     stream_response,
 )
-from entitysdk.utils.io import calculate_sha256_digest
+from entitysdk.utils.io import calculate_sha256_digest, content_size, quoted_sha256_if_match
 from entitysdk.utils.store import LocalAssetStore
 
 L = logging.getLogger(__name__)
@@ -485,50 +483,6 @@ def upload_asset_directory(
     )
 
 
-_SHA256_HEX = re.compile(r"^[a-fA-F0-9]{64}$")
-
-
-def _quoted_if_match(expected_sha256: str) -> str:
-    """Return one SHA-256 digest as a quoted If-Match value."""
-    digest = expected_sha256.strip()
-    if len(digest) == 66 and digest.startswith('"') and digest.endswith('"'):
-        digest = digest[1:-1]
-    if _SHA256_HEX.fullmatch(digest) is None:
-        raise EntitySDKError(
-            "expected_sha256 must be one SHA-256 digest, 64 hexadecimal characters."
-        )
-    return f'"{digest.lower()}"'
-
-
-def _filename_component(file_name: str) -> str:
-    """Return file_name when it is a single path component."""
-    try:
-        return validate_filename_component(file_name)
-    except ValueError as exc:
-        raise EntitySDKError(str(exc)) from exc
-
-
-def _ensure_replace_size(size: int) -> None:
-    """Refuse a replace larger than the backend's small-file upload."""
-    if size > ASSET_POST_MAX_SIZE:
-        raise EntitySDKError(
-            f"File is {size} bytes. A replaced file must be at most {ASSET_POST_MAX_SIZE} bytes."
-        )
-
-
-def _content_size(content: BytesOrStream) -> int | None:
-    """Return the size of bytes or a seekable stream."""
-    if isinstance(content, bytes):
-        return len(content)
-    seekable = getattr(content, "seekable", None)
-    if not callable(seekable) or not seekable():
-        return None
-    position = content.tell()
-    end = content.seek(0, SEEK_END)
-    content.seek(position)
-    return end
-
-
 def replace_asset_file(
     *,
     api_url: str,
@@ -543,7 +497,7 @@ def replace_asset_file(
 ) -> Asset:
     """Replace a file asset from a local path. Its id, path, and label stay the same."""
     path = Path(asset_path)
-    _ensure_replace_size(get_filesize(path))
+    ensure_asset_post_size(get_filesize(path))
     with path.open("rb") as file_content:
         return replace_asset_content(
             api_url=api_url,
@@ -578,9 +532,9 @@ def replace_asset_content(
     ``expected_sha256``. The backend writes the new bytes only when that digest is still
     current, and it requires the same content type as the asset.
     """
-    name = _filename_component(file_name)
-    if (size := _content_size(asset_content)) is not None:
-        _ensure_replace_size(size)
+    name = filename_component(file_name)
+    if (size := content_size(asset_content)) is not None:
+        ensure_asset_post_size(size)
     url = get_assets_endpoint(
         api_url=api_url,
         entity_type=entity_type,
@@ -592,70 +546,11 @@ def replace_asset_content(
         url=url,
         method="PUT",
         files={"file": (name, asset_content, content_type)},
-        headers={"If-Match": _quoted_if_match(expected_sha256)},
+        headers={"If-Match": quoted_sha256_if_match(expected_sha256)},
         token_manager=token_manager,
         http_client=http_client,
     )
     return serdes.deserialize_model_json(response.content, Asset)
-
-
-def _relative_posix(path: Path) -> str:
-    """Return a normalized relative path, or raise EntitySDKError."""
-    try:
-        return validate_relative_path_str(Path(path).as_posix())
-    except ValueError as exc:
-        raise EntitySDKError(str(exc)) from exc
-
-
-def _prepare_directory_files(
-    paths: dict[Path, Path],
-) -> list[tuple[DirectoryAddFile, Path]]:
-    """Hash the local files and build the directory-add payload."""
-    if not paths:
-        raise EntitySDKError("At least one file is required.")
-    prepared: list[tuple[DirectoryAddFile, Path]] = []
-    for relative, local in paths.items():
-        posix = _relative_posix(relative)
-        local_path = Path(local)
-        size = get_filesize(local_path)
-        if size > S3_SINGLE_PUT_MAX_SIZE:
-            raise EntitySDKError(
-                f"{posix} is {size} bytes. "
-                f"A file added to a directory must be at most {S3_SINGLE_PUT_MAX_SIZE} bytes."
-            )
-        prepared.append(
-            (
-                DirectoryAddFile(
-                    path=posix,
-                    size=size,
-                    sha256_digest=calculate_sha256_digest(local_path),
-                ),
-                local_path,
-            )
-        )
-    if message := overlapping_directory_paths([item.path for item, _local in prepared]):
-        raise EntitySDKError(message)
-    return prepared
-
-
-def _presigned_uploads(
-    batch: list[tuple[DirectoryAddFile, Path]],
-    added: DirectoryAddFilesResponse,
-) -> list[tuple[str, Path, str, dict[str, str]]]:
-    """Pair each requested file with the link and headers the backend signed."""
-    uploads: list[tuple[str, Path, str, dict[str, str]]] = []
-    for item, local_path in batch:
-        relative = Path(item.path)
-        if relative not in added.files or relative not in added.headers:
-            raise EntitySDKError(f"The server did not return an upload link for {item.path}.")
-        headers = dict(added.headers[relative])
-        if headers.get("Content-Length") != str(item.size):
-            raise EntitySDKError(
-                f"Upload link for {item.path} has Content-Length "
-                f"{headers.get('Content-Length')!r}, expected {item.size}."
-            )
-        uploads.append((item.path, local_path, added.files[relative], headers))
-    return uploads
 
 
 def add_directory_files(
@@ -673,7 +568,7 @@ def add_directory_files(
     """Add files to an existing directory asset and upload their bytes."""
     if max_concurrency < 1:
         raise EntitySDKError("max_concurrency must be at least 1.")
-    prepared = _prepare_directory_files(paths)
+    prepared = prepare_directory_add_files(paths)
     L.info("Adding %d file(s) to directory asset %s", len(prepared), asset_id)
     url = directory_add_files_endpoint(
         api_url=api_url,
@@ -682,8 +577,9 @@ def add_directory_files(
         asset_id=asset_id,
     )
     asset: Asset | None = None
-    for start in range(0, len(prepared), DIRECTORY_ADD_FILES_MAX):
-        batch = prepared[start : start + DIRECTORY_ADD_FILES_MAX]
+    batch_size = settings.directory_add_files_max
+    for start in range(0, len(prepared), batch_size):
+        batch = prepared[start : start + batch_size]
         request = DirectoryAddFilesRequest(files=[item for item, _local in batch])
         response = make_db_api_request(
             url=url,
@@ -695,7 +591,7 @@ def add_directory_files(
         )
         added = DirectoryAddFilesResponse.model_validate_json(response.content)
         upload_presigned_files(
-            files=_presigned_uploads(batch, added),
+            files=pair_presigned_uploads(batch, added),
             http_client=http_client,
             max_concurrency=max_concurrency,
         )
