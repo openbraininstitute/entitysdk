@@ -7,10 +7,10 @@ from pathlib import Path
 import httpx
 import pytest
 
+from entitysdk.config import settings
 from entitysdk.exception import EntitySDKError
 from entitysdk.models.asset import Asset
 from entitysdk.models.entity import Entity
-from entitysdk.schemas.asset import ASSET_POST_MAX_SIZE, DIRECTORY_ADD_FILES_MAX
 from entitysdk.types import AssetLabel, ContentType
 from entitysdk.utils.http import ConnectError, WriteError
 
@@ -146,7 +146,9 @@ def test_replace_file_rejects_a_bad_digest(tmp_path, client, digest):
 def test_replace_file_rejects_a_file_over_the_small_upload_limit(tmp_path, client, monkeypatch):
     path = tmp_path / "note.md"
     path.write_bytes(b"hello")
-    monkeypatch.setattr("entitysdk.core.get_filesize", lambda _path: ASSET_POST_MAX_SIZE + 1)
+    monkeypatch.setattr(
+        "entitysdk.core.get_filesize", lambda _path: settings.asset_post_max_size + 1
+    )
     with pytest.raises(EntitySDKError, match="at most"):
         client.replace_file(
             entity_id=uuid.uuid4(),
@@ -257,7 +259,7 @@ def test_add_directory_files_batches_requests(
     entity_id = uuid.uuid4()
     asset_id = uuid.uuid4()
     paths = {}
-    for index in range(DIRECTORY_ADD_FILES_MAX + 1):
+    for index in range(settings.directory_add_files_max + 1):
         local = tmp_path / f"f{index}.txt"
         local.write_bytes(b"x")
         paths[f"f{index}.txt"] = local
@@ -298,8 +300,8 @@ def test_add_directory_files_batches_requests(
         max_concurrency=1,
     )
 
-    assert post_sizes == [DIRECTORY_ADD_FILES_MAX, 1]
-    assert len(puts) == DIRECTORY_ADD_FILES_MAX + 1
+    assert post_sizes == [settings.directory_add_files_max, 1]
+    assert len(puts) == settings.directory_add_files_max + 1
 
 
 def test_add_directory_files_rejects_a_path_that_is_also_a_folder(tmp_path, client):

@@ -70,6 +70,21 @@ class Settings(BaseSettings):
     download_stream_data_buffer_size: Annotated[
         int, Field(description="Buffer size in bytes for streaming downloads.")
     ] = 256 * 1024
+    # Limits enforced by entitycore. A replace goes through the small-file upload path.
+    # A file added to a directory is one storage PUT, which cannot exceed 5 GiB, and each
+    # request accepts at most directory_add_files_max files.
+    asset_post_max_size: Annotated[
+        int,
+        Field(description="Maximum size in bytes for a small-file asset upload or replace."),
+    ] = 150 * 1024**2
+    s3_single_put_max_size: Annotated[
+        int,
+        Field(description="Maximum size in bytes for one storage PUT when adding directory files."),
+    ] = 5 * 1024**3
+    directory_add_files_max: Annotated[
+        int,
+        Field(description="Maximum number of files accepted in one directory-add request."),
+    ] = 10
 
 
 settings = Settings()

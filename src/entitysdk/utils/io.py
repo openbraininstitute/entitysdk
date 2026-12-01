@@ -2,12 +2,16 @@
 
 import hashlib
 import json
+import re
 from collections.abc import Iterator
+from io import SEEK_END
 from pathlib import Path
 
-from entitysdk.types import StrOrPath
+from entitysdk.exception import EntitySDKError
+from entitysdk.types import BytesOrStream, StrOrPath
 
 READ_FILE_CHUNK = 64 * 1024
+_SHA256_HEX = re.compile(r"^[a-fA-F0-9]{64}$")
 
 
 def write_json(data: dict, path: StrOrPath, **json_kwargs) -> None:
@@ -27,6 +31,31 @@ def calculate_sha256_digest(path: Path) -> str:
         while chunk := f.read(READ_FILE_CHUNK):
             h.update(chunk)
     return h.hexdigest()
+
+
+def content_size(content: BytesOrStream) -> int | None:
+    """Return the size of bytes or a seekable stream."""
+    if isinstance(content, bytes):
+        return len(content)
+    seekable = getattr(content, "seekable", None)
+    if not callable(seekable) or not seekable():
+        return None
+    position = content.tell()
+    end = content.seek(0, SEEK_END)
+    content.seek(position)
+    return end
+
+
+def quoted_sha256_if_match(expected_sha256: str) -> str:
+    """Return one SHA-256 digest as a quoted ``If-Match`` value."""
+    digest = expected_sha256.strip()
+    if len(digest) == 66 and digest.startswith('"') and digest.endswith('"'):
+        digest = digest[1:-1]
+    if _SHA256_HEX.fullmatch(digest) is None:
+        raise EntitySDKError(
+            "expected_sha256 must be one SHA-256 digest, 64 hexadecimal characters."
+        )
+    return f'"{digest.lower()}"'
 
 
 def iter_bytes_chunk(path: Path, offset: int, size: int, buffer_size: int) -> Iterator[bytes]:
