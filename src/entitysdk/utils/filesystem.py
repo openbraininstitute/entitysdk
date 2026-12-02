@@ -57,10 +57,11 @@ def validate_relative_path_str(path: str) -> str:
 def validate_filename_component(name: str) -> str:
     """Validate a single file name, not a nested path."""
     candidate = Path(name)
-    if len(candidate.parts) != 1 or candidate.parts[0] in {"..", "/", "."}:
-        msg = f"Invalid file name {name!r}."
-        raise ValueError(msg)
-    if candidate.as_posix() != name:
+    if (
+        len(candidate.parts) != 1
+        or candidate.parts[0] in {"..", "/"}
+        or candidate.as_posix() != name
+    ):
         msg = f"Invalid file name {name!r}."
         raise ValueError(msg)
     return validate_no_control_chars(name)

@@ -13,6 +13,7 @@ from entitysdk.schemas.asset import (
     MultipartDirectoryUploadRequest,
     MultipartUploadTransferConfig,
     PartUpload,
+    PresignedUpload,
 )
 from entitysdk.types import AssetLabel, ContentType
 from entitysdk.utils.http import HTTPClient
@@ -470,35 +471,6 @@ def test_directory_upload_request_duplicate_filenames():
         )
 
 
-def test_upload_presigned_files_requires_content_length(tmp_path):
-    path = tmp_path / "a.txt"
-    path.write_bytes(b"x")
-    with pytest.raises(EntitySDKError, match="missing Content-Length"):
-        test_module.upload_presigned_files(
-            files=[("a.txt", path, "http://s3.test/a.txt", {"Content-Type": "text/plain"})],
-            http_client=HTTPClient(),
-            max_concurrency=1,
-        )
-
-
-def test_upload_presigned_files_rejects_a_non_integer_content_length(tmp_path):
-    path = tmp_path / "a.txt"
-    path.write_bytes(b"x")
-    with pytest.raises(EntitySDKError, match="Content-Length 'abc'"):
-        test_module.upload_presigned_files(
-            files=[
-                (
-                    "a.txt",
-                    path,
-                    "http://s3.test/a.txt",
-                    {"Content-Length": "abc", "Content-Type": "text/plain"},
-                )
-            ],
-            http_client=HTTPClient(),
-            max_concurrency=1,
-        )
-
-
 def test_upload_presigned_files_reports_http_412(tmp_path, httpx_mock):
     path = tmp_path / "a.txt"
     path.write_bytes(b"x")
@@ -511,11 +483,12 @@ def test_upload_presigned_files_reports_http_412(tmp_path, httpx_mock):
     with pytest.raises(EntitySDKError, match="were not written"):
         test_module.upload_presigned_files(
             files=[
-                (
-                    "a.txt",
-                    path,
-                    "http://s3.test/a.txt",
-                    {"Content-Length": "1", "Content-Type": "text/plain"},
+                PresignedUpload(
+                    relative_path="a.txt",
+                    local_path=path,
+                    url="http://s3.test/a.txt",
+                    headers={"Content-Length": "1", "Content-Type": "text/plain"},
+                    size=1,
                 )
             ],
             http_client=HTTPClient(),
@@ -535,11 +508,12 @@ def test_upload_presigned_files_reports_http_403(tmp_path, httpx_mock):
     with pytest.raises(EntitySDKError, match="expired"):
         test_module.upload_presigned_files(
             files=[
-                (
-                    "a.txt",
-                    path,
-                    "http://s3.test/a.txt",
-                    {"Content-Length": "1", "Content-Type": "text/plain"},
+                PresignedUpload(
+                    relative_path="a.txt",
+                    local_path=path,
+                    url="http://s3.test/a.txt",
+                    headers={"Content-Length": "1", "Content-Type": "text/plain"},
+                    size=1,
                 )
             ],
             http_client=HTTPClient(),
@@ -559,11 +533,12 @@ def test_upload_presigned_files_reports_other_http_errors(tmp_path, httpx_mock):
     with pytest.raises(EntitySDKError, match=r"HTTP 500"):
         test_module.upload_presigned_files(
             files=[
-                (
-                    "a.txt",
-                    path,
-                    "http://s3.test/a.txt",
-                    {"Content-Length": "1", "Content-Type": "text/plain"},
+                PresignedUpload(
+                    relative_path="a.txt",
+                    local_path=path,
+                    url="http://s3.test/a.txt",
+                    headers={"Content-Length": "1", "Content-Type": "text/plain"},
+                    size=1,
                 )
             ],
             http_client=HTTPClient(),

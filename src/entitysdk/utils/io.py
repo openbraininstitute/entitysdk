@@ -11,7 +11,8 @@ from entitysdk.exception import EntitySDKError
 from entitysdk.types import BytesOrStream, StrOrPath
 
 READ_FILE_CHUNK = 64 * 1024
-_SHA256_HEX = re.compile(r"^[a-fA-F0-9]{64}$")
+SHA256_HEX_PATTERN = r"^[a-fA-F0-9]{64}$"
+_SHA256_HEX = re.compile(SHA256_HEX_PATTERN)
 
 
 def write_json(data: dict, path: StrOrPath, **json_kwargs) -> None:
