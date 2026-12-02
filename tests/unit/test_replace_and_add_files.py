@@ -1,4 +1,5 @@
 import hashlib
+import io
 import json
 import re
 import uuid
@@ -6,11 +7,13 @@ from pathlib import Path
 
 import httpx
 import pytest
+from pydantic import ValidationError
 
 from entitysdk.config import settings
 from entitysdk.exception import EntitySDKError
 from entitysdk.models.asset import Asset
 from entitysdk.models.entity import Entity
+from entitysdk.schemas.asset import DirectoryAddFile, DirectoryAddFilesRequest
 from entitysdk.types import AssetLabel, ContentType
 from entitysdk.utils.http import ConnectError, WriteError
 
@@ -450,3 +453,209 @@ def test_add_directory_files_does_not_retry_after_the_body_may_have_been_sent(
             paths={relative: local},
         )
     assert attempts == 1
+
+
+def test_replace_content_rejects_content_over_the_small_upload_limit(client, monkeypatch):
+    monkeypatch.setattr(settings, "asset_post_max_size", 2)
+    with pytest.raises(EntitySDKError, match="at most"):
+        client.replace_content(
+            entity_id=uuid.uuid4(),
+            entity_type=Entity,
+            asset_id=uuid.uuid4(),
+            file_content=b"hello",
+            file_name="log.md",
+            file_content_type=ContentType.text_markdown,
+            expected_sha256=OLD_DIGEST,
+        )
+
+
+def test_replace_content_skips_size_check_for_a_non_seekable_stream(
+    client, httpx_mock, api_url, request_headers_no_context
+):
+    entity_id = uuid.uuid4()
+    asset_id = uuid.uuid4()
+    updated = _file_asset(asset_id)
+
+    class NonSeekable(io.BufferedIOBase):
+        def __init__(self, data: bytes):
+            self._data = data
+
+        def seekable(self):
+            return False
+
+        def readable(self):
+            return True
+
+        def read(self, size=-1):
+            data, self._data = self._data, b""
+            return data if size is None or size < 0 else data[:size]
+
+    httpx_mock.add_response(
+        method="PUT",
+        url=f"{api_url}/admin/entity/{entity_id}/assets/{asset_id}",
+        match_headers=request_headers_no_context | {"If-Match": f'"{OLD_DIGEST}"'},
+        json=updated,
+    )
+
+    res = client.replace_content(
+        entity_id=entity_id,
+        entity_type=Entity,
+        asset_id=asset_id,
+        file_content=NonSeekable(b"hello"),
+        file_name="log.md",
+        file_content_type=ContentType.text_markdown,
+        expected_sha256=OLD_DIGEST,
+    )
+    assert res.id == asset_id
+
+
+def test_add_directory_files_rejects_max_concurrency_below_one(tmp_path, client):
+    local = tmp_path / "a.txt"
+    local.write_bytes(b"x")
+    with pytest.raises(EntitySDKError, match="max_concurrency"):
+        client.add_directory_files(
+            entity_id=uuid.uuid4(),
+            entity_type=Entity,
+            asset_id=uuid.uuid4(),
+            paths={"a.txt": local},
+            max_concurrency=0,
+        )
+
+
+def test_add_directory_files_rejects_a_file_over_the_single_put_limit(
+    tmp_path, client, monkeypatch
+):
+    local = tmp_path / "big.bin"
+    local.write_bytes(b"x")
+    monkeypatch.setattr(settings, "s3_single_put_max_size", 0)
+    with pytest.raises(EntitySDKError, match="at most"):
+        client.add_directory_files(
+            entity_id=uuid.uuid4(),
+            entity_type=Entity,
+            asset_id=uuid.uuid4(),
+            paths={"big.bin": local},
+        )
+
+
+def test_add_directory_files_rejects_a_missing_upload_link(
+    tmp_path, client, httpx_mock, api_url, request_headers
+):
+    entity_id = uuid.uuid4()
+    asset_id = uuid.uuid4()
+    local = tmp_path / "a.txt"
+    local.write_bytes(b"x")
+    httpx_mock.add_response(
+        method="POST",
+        url=f"{api_url}/entity/{entity_id}/assets/{asset_id}/directory/add",
+        match_headers=request_headers,
+        json={"asset": _directory_asset(asset_id), "files": {}, "headers": {}},
+    )
+    with pytest.raises(EntitySDKError, match="did not return an upload link"):
+        client.add_directory_files(
+            entity_id=entity_id,
+            entity_type=Entity,
+            asset_id=asset_id,
+            paths={"a.txt": local},
+        )
+
+
+def test_add_directory_files_rejects_a_content_length_mismatch(
+    tmp_path, client, httpx_mock, api_url, request_headers
+):
+    entity_id = uuid.uuid4()
+    asset_id = uuid.uuid4()
+    local = tmp_path / "a.txt"
+    local.write_bytes(b"x")
+    relative = "a.txt"
+    headers = _signed_headers(relative, 1)
+    headers["Content-Length"] = "999"
+    httpx_mock.add_response(
+        method="POST",
+        url=f"{api_url}/entity/{entity_id}/assets/{asset_id}/directory/add",
+        match_headers=request_headers,
+        json={
+            "asset": _directory_asset(asset_id),
+            "files": {relative: f"http://s3.test/{relative}"},
+            "headers": {relative: headers},
+        },
+    )
+    with pytest.raises(EntitySDKError, match="Content-Length"):
+        client.add_directory_files(
+            entity_id=entity_id,
+            entity_type=Entity,
+            asset_id=asset_id,
+            paths={relative: local},
+        )
+
+
+@pytest.mark.parametrize(
+    ("headers", "match"),
+    [
+        ({"Content-Type": "text/plain"}, r"Content-Length None"),
+        (
+            {
+                "Content-Length": "abc",
+                "Content-Type": "text/plain",
+            },
+            r"Content-Length 'abc'",
+        ),
+    ],
+)
+def test_add_directory_files_rejects_a_bad_content_length_header(
+    tmp_path, client, httpx_mock, api_url, request_headers, headers, match
+):
+    entity_id = uuid.uuid4()
+    asset_id = uuid.uuid4()
+    local = tmp_path / "a.txt"
+    local.write_bytes(b"x")
+    relative = "a.txt"
+    httpx_mock.add_response(
+        method="POST",
+        url=f"{api_url}/entity/{entity_id}/assets/{asset_id}/directory/add",
+        match_headers=request_headers,
+        json={
+            "asset": _directory_asset(asset_id),
+            "files": {relative: f"http://s3.test/{relative}"},
+            "headers": {relative: headers},
+        },
+    )
+    with pytest.raises(EntitySDKError, match=match):
+        client.add_directory_files(
+            entity_id=entity_id,
+            entity_type=Entity,
+            asset_id=asset_id,
+            paths={relative: local},
+        )
+
+
+def test_add_directory_files_raises_when_prepare_returns_no_files(client, monkeypatch):
+    monkeypatch.setattr("entitysdk.core.prepare_directory_add_files", lambda _paths: [])
+    with pytest.raises(EntitySDKError, match="At least one file"):
+        client.add_directory_files(
+            entity_id=uuid.uuid4(),
+            entity_type=Entity,
+            asset_id=uuid.uuid4(),
+            paths={"a.txt": Path("a.txt")},
+        )
+
+
+def test_directory_add_files_request_rejects_duplicate_paths():
+    digest = OLD_DIGEST
+    with pytest.raises(ValidationError, match="unique"):
+        DirectoryAddFilesRequest(
+            files=[
+                DirectoryAddFile(path="a.png", size=1, sha256_digest=digest),
+                DirectoryAddFile(path="a.png", size=1, sha256_digest=digest),
+            ]
+        )
+
+
+def test_directory_add_files_request_rejects_a_file_and_folder_clash():
+    digest = OLD_DIGEST
+    with pytest.raises(ValidationError, match="both a file and a folder"):
+        DirectoryAddFilesRequest(
+            files=[
+                DirectoryAddFile(path="a", size=1, sha256_digest=digest),
+                DirectoryAddFile(path="a/b.png", size=1, sha256_digest=digest),
+            ]
+        )

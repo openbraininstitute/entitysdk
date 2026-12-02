@@ -468,3 +468,56 @@ def test_directory_upload_request_duplicate_filenames():
             ],
             label=ASSET_LABEL,
         )
+
+
+def test_upload_presigned_files_requires_content_length(tmp_path):
+    path = tmp_path / "a.txt"
+    path.write_bytes(b"x")
+    with pytest.raises(EntitySDKError, match="missing Content-Length"):
+        test_module.upload_presigned_files(
+            files=[("a.txt", path, "http://s3.test/a.txt", {"Content-Type": "text/plain"})],
+            http_client=HTTPClient(),
+            max_concurrency=1,
+        )
+
+
+def test_upload_presigned_files_rejects_a_non_integer_content_length(tmp_path):
+    path = tmp_path / "a.txt"
+    path.write_bytes(b"x")
+    with pytest.raises(EntitySDKError, match="Content-Length 'abc'"):
+        test_module.upload_presigned_files(
+            files=[
+                (
+                    "a.txt",
+                    path,
+                    "http://s3.test/a.txt",
+                    {"Content-Length": "abc", "Content-Type": "text/plain"},
+                )
+            ],
+            http_client=HTTPClient(),
+            max_concurrency=1,
+        )
+
+
+def test_upload_presigned_files_reports_http_412(tmp_path, httpx_mock):
+    path = tmp_path / "a.txt"
+    path.write_bytes(b"x")
+    httpx_mock.add_response(
+        method="PUT",
+        url="http://s3.test/a.txt",
+        status_code=412,
+        text="exists",
+    )
+    with pytest.raises(EntitySDKError, match="were not written"):
+        test_module.upload_presigned_files(
+            files=[
+                (
+                    "a.txt",
+                    path,
+                    "http://s3.test/a.txt",
+                    {"Content-Length": "1", "Content-Type": "text/plain"},
+                )
+            ],
+            http_client=HTTPClient(),
+            max_concurrency=1,
+        )
