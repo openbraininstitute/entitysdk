@@ -1,11 +1,10 @@
 """Asset related schemas."""
 
 from pathlib import Path
-from typing import Annotated
+from typing import Annotated, NamedTuple
 
 from pydantic import AfterValidator, Field, model_validator
 
-from entitysdk.config import settings
 from entitysdk.models.asset import Asset, AssetWithUploadMeta
 from entitysdk.schemas.base import Schema
 from entitysdk.types import AssetLabel, ContentType
@@ -13,6 +12,7 @@ from entitysdk.utils.filesystem import (
     find_directory_path_conflicts,
     validate_relative_path_str,
 )
+from entitysdk.utils.io import SHA256_HEX_PATTERN
 
 
 class DownloadedAssetFile(Schema):
@@ -136,14 +136,13 @@ class DirectoryAddFile(Schema):
         Field(
             description="Exact size in bytes. Storage refuses an upload of any other size.",
             ge=0,
-            le=settings.s3_single_put_max_size,
         ),
     ]
     sha256_digest: Annotated[
         str,
         Field(
             description="SHA-256 of the content. Storage refuses an upload with other bytes.",
-            pattern=r"^[a-fA-F0-9]{64}$",
+            pattern=SHA256_HEX_PATTERN,
         ),
     ]
 
@@ -153,7 +152,7 @@ class DirectoryAddFilesRequest(Schema):
 
     files: Annotated[
         list[DirectoryAddFile],
-        Field(min_length=1, max_length=settings.directory_add_files_max),
+        Field(min_length=1),
     ]
 
     @model_validator(mode="after")
@@ -170,3 +169,13 @@ class DirectoryAddFilesResponse(Schema):
     asset: Asset
     files: dict[Path, str]
     headers: dict[Path, dict[str, str]]
+
+
+class PresignedUpload(NamedTuple):
+    """One local file paired with the presigned link and headers the backend signed."""
+
+    relative_path: str
+    local_path: Path
+    url: str
+    headers: dict[str, str]
+    size: int

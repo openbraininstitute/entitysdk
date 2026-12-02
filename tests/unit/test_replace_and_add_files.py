@@ -149,9 +149,7 @@ def test_replace_file_rejects_a_bad_digest(tmp_path, client, digest):
 def test_replace_file_rejects_a_file_over_the_small_upload_limit(tmp_path, client, monkeypatch):
     path = tmp_path / "note.md"
     path.write_bytes(b"hello")
-    monkeypatch.setattr(
-        "entitysdk.core.get_filesize", lambda _path: settings.asset_post_max_size + 1
-    )
+    monkeypatch.setattr(settings, "asset_post_max_size", 4)
     with pytest.raises(EntitySDKError, match="at most"):
         client.replace_file(
             entity_id=uuid.uuid4(),
@@ -625,17 +623,6 @@ def test_add_directory_files_rejects_a_bad_content_length_header(
             entity_type=Entity,
             asset_id=asset_id,
             paths={relative: local},
-        )
-
-
-def test_add_directory_files_raises_when_prepare_returns_no_files(client, monkeypatch):
-    monkeypatch.setattr("entitysdk.core.prepare_directory_add_files", lambda _paths: [])
-    with pytest.raises(EntitySDKError, match="At least one file"):
-        client.add_directory_files(
-            entity_id=uuid.uuid4(),
-            entity_type=Entity,
-            asset_id=uuid.uuid4(),
-            paths={"a.txt": Path("a.txt")},
         )
 
 

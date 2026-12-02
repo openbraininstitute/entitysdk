@@ -496,16 +496,14 @@ def replace_asset_file(
     http_client: HTTPClient,
 ) -> Asset:
     """Replace a file asset from a local path. Its id, path, and label stay the same."""
-    path = Path(asset_path)
-    ensure_asset_post_size(get_filesize(path))
-    with path.open("rb") as file_content:
+    with asset_path.open("rb") as file_content:
         return replace_asset_content(
             api_url=api_url,
             entity_id=entity_id,
             entity_type=entity_type,
             asset_id=asset_id,
             asset_content=file_content,
-            file_name=path.name,
+            file_name=asset_path.name,
             content_type=content_type,
             expected_sha256=expected_sha256,
             token_manager=token_manager,
@@ -596,8 +594,7 @@ def add_directory_files(
             max_concurrency=max_concurrency,
         )
         asset = added.asset
-    if asset is None:
-        raise EntitySDKError("At least one file is required.")
+    assert asset is not None  # prepare_directory_add_files refuses an empty mapping
     return asset
 
 

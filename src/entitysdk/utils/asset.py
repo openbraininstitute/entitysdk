@@ -6,7 +6,11 @@ from typing import Any
 from entitysdk.config import settings
 from entitysdk.exception import EntitySDKError
 from entitysdk.models.asset import Asset
-from entitysdk.schemas.asset import DirectoryAddFile, DirectoryAddFilesResponse
+from entitysdk.schemas.asset import (
+    DirectoryAddFile,
+    DirectoryAddFilesResponse,
+    PresignedUpload,
+)
 from entitysdk.utils.filesystem import (
     find_directory_path_conflicts,
     get_filesize,
@@ -99,9 +103,9 @@ def prepare_directory_add_files(
 def pair_presigned_uploads(
     batch: list[tuple[DirectoryAddFile, Path]],
     added: DirectoryAddFilesResponse,
-) -> list[tuple[str, Path, str, dict[str, str]]]:
+) -> list[PresignedUpload]:
     """Pair each requested file with the link and headers the backend signed."""
-    uploads: list[tuple[str, Path, str, dict[str, str]]] = []
+    uploads: list[PresignedUpload] = []
     for item, local_path in batch:
         relative = Path(item.path)
         if relative not in added.files or relative not in added.headers:
@@ -112,5 +116,13 @@ def pair_presigned_uploads(
                 f"Upload link for {item.path} has Content-Length "
                 f"{headers.get('Content-Length')!r}, expected {item.size}."
             )
-        uploads.append((item.path, local_path, added.files[relative], headers))
+        uploads.append(
+            PresignedUpload(
+                relative_path=item.path,
+                local_path=local_path,
+                url=added.files[relative],
+                headers=headers,
+                size=item.size,
+            )
+        )
     return uploads

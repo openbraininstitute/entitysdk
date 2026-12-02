@@ -22,6 +22,7 @@ from entitysdk.schemas.asset import (
     MultipartDirectoryUploadTransferConfig,
     MultipartUploadTransferConfig,
     PartUpload,
+    PresignedUpload,
 )
 from entitysdk.token_manager import TokenManager
 from entitysdk.types import ID
@@ -571,77 +572,49 @@ def _complete_upload_directory(
 
 
 def upload_presigned_files(
-    files: list[tuple[str, Path, str, dict[str, str]]],
+    files: list[PresignedUpload],
     *,
     http_client: HTTPClient,
     max_concurrency: int,
 ) -> None:
     """PUT files to presigned URLs.
 
-    Each item is ``(relative_path, file_path, url, headers)``. The headers are part of the
-    signature and are sent unchanged, with the signed ``Content-Length``, so the body is not
-    chunked.
+    The headers are part of the signature and are sent unchanged, with the signed
+    ``Content-Length``, so the body is not chunked.
 
     A connection failure before the request is sent is retried. A failure after the body may
     have reached storage is not retried, because a second PUT to the same name is refused.
 
     Args:
-        files: Files to upload, with the relative path, local path, URL, and signed headers.
+        files: Files to upload, with the relative path, local path, URL, signed headers, and size.
         http_client: HTTP client to use for the uploads.
         max_concurrency: Maximum number of concurrent uploads.
 
     Raises:
         EntitySDKError: If an upload fails.
     """
-
-    def _upload(item: tuple[str, Path, str, dict[str, str]]) -> None:
-        relative_path, file_path, url, headers = item
-        _put_presigned_file(
-            relative_path=relative_path,
-            file_path=file_path,
-            url=url,
-            headers=headers,
-            http_client=http_client,
-        )
-
     if max_concurrency > 1 and len(files) > 1:
         with ThreadPoolExecutor(max_workers=min(max_concurrency, len(files))) as pool:
-            list(pool.map(_upload, files))
+            list(pool.map(lambda upload: _put_presigned_file(upload, http_client), files))
         return
-    for item in files:
-        _upload(item)
+    for upload in files:
+        _put_presigned_file(upload, http_client)
 
 
-def _put_presigned_file(
-    *,
-    relative_path: str,
-    file_path: Path,
-    url: str,
-    headers: dict[str, str],
-    http_client: HTTPClient,
-) -> None:
+def _put_presigned_file(upload: PresignedUpload, http_client: HTTPClient) -> None:
     """PUT one file to a presigned URL using the signed headers."""
-    content_length = headers.get("Content-Length")
-    if content_length is None:
-        raise EntitySDKError(f"Upload link for {relative_path} is missing Content-Length.")
-    try:
-        size = int(content_length)
-    except ValueError as exc:
-        raise EntitySDKError(
-            f"Upload link for {relative_path} has Content-Length {content_length!r}."
-        ) from exc
 
     def _send() -> None:
         body = iter_bytes_chunk(
-            path=file_path,
+            path=upload.local_path,
             offset=0,
-            size=size,
+            size=upload.size,
             buffer_size=STREAM_DATA_BUFFER_SIZE,
         )
         response = http_client.put(
-            url=url,
+            url=upload.url,
             content=body,
-            headers=dict(headers),
+            headers=upload.headers,
             timeout=TIMEOUT,
         )
         response.raise_for_status()
@@ -654,10 +627,10 @@ def _put_presigned_file(
             retry_on=CONNECTION_PHASE_EXCEPTIONS,
         )
     except RequestError as exc:
-        raise EntitySDKError(f"Failed to upload {relative_path}: {exc!r}") from exc
+        raise EntitySDKError(f"Failed to upload {upload.relative_path}: {exc!r}") from exc
     except HTTPStatusError as exc:
         message = (
-            f"Failed to upload {relative_path}: HTTP {exc.response.status_code}\n"
+            f"Failed to upload {upload.relative_path}: HTTP {exc.response.status_code}\n"
             f"{exc.response.text}"
         )
         if exc.response.status_code == 403:

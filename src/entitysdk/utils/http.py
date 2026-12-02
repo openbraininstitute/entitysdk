@@ -51,10 +51,7 @@ def make_db_api_request(
 ) -> httpx2.Response:
     """Make a request to entitycore api."""
     token = token_manager.get_token()
-    request_headers: dict[str, str] = {}
-    if headers:
-        request_headers.update(headers)
-    request_headers["Authorization"] = f"Bearer {token}"
+    request_headers = {**(headers or {}), "Authorization": f"Bearer {token}"}
 
     if project_context:
         request_headers["project-id"] = str(project_context.project_id)
