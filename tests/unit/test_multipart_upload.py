@@ -521,3 +521,51 @@ def test_upload_presigned_files_reports_http_412(tmp_path, httpx_mock):
             http_client=HTTPClient(),
             max_concurrency=1,
         )
+
+
+def test_upload_presigned_files_reports_http_403(tmp_path, httpx_mock):
+    path = tmp_path / "a.txt"
+    path.write_bytes(b"x")
+    httpx_mock.add_response(
+        method="PUT",
+        url="http://s3.test/a.txt",
+        status_code=403,
+        text="denied",
+    )
+    with pytest.raises(EntitySDKError, match="expired"):
+        test_module.upload_presigned_files(
+            files=[
+                (
+                    "a.txt",
+                    path,
+                    "http://s3.test/a.txt",
+                    {"Content-Length": "1", "Content-Type": "text/plain"},
+                )
+            ],
+            http_client=HTTPClient(),
+            max_concurrency=1,
+        )
+
+
+def test_upload_presigned_files_reports_other_http_errors(tmp_path, httpx_mock):
+    path = tmp_path / "a.txt"
+    path.write_bytes(b"x")
+    httpx_mock.add_response(
+        method="PUT",
+        url="http://s3.test/a.txt",
+        status_code=500,
+        text="boom",
+    )
+    with pytest.raises(EntitySDKError, match=r"HTTP 500"):
+        test_module.upload_presigned_files(
+            files=[
+                (
+                    "a.txt",
+                    path,
+                    "http://s3.test/a.txt",
+                    {"Content-Length": "1", "Content-Type": "text/plain"},
+                )
+            ],
+            http_client=HTTPClient(),
+            max_concurrency=1,
+        )
