@@ -219,7 +219,7 @@ def multipart_upload_initiate_endpoint_directory(
     return f"{base_url}/assets/directory/multipart-upload/initiate"
 
 
-def directory_add_files_endpoint(
+def add_files_endpoint_directory(
     *,
     api_url: str,
     entity_id: str | ID,

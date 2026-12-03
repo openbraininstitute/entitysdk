@@ -30,6 +30,7 @@ from entitysdk.models.types import (
 )
 from entitysdk.result import IteratorResult
 from entitysdk.schemas.asset import (
+    DirectoryAddFilesTransferConfig,
     DownloadedAssetFile,
     MultipartDirectoryUploadTransferConfig,
     MultipartUploadTransferConfig,
@@ -499,7 +500,8 @@ class Client:
         content.
 
         The call uses the admin route. The caller must be a service admin, and the asset's
-        label must allow replacing that content type. A file larger than 150 MiB is refused.
+        label must allow replacing that content type. A file larger than
+        ``settings.asset_post_max_size`` bytes is refused before it is sent.
 
         Args:
             entity_id: Resource id of the entity.
@@ -511,6 +513,11 @@ class Client:
 
         Returns:
             The asset with its new size and sha256 digest.
+
+        Raises:
+            AssetVersionMismatchError: If the content changed since ``expected_sha256`` was
+                read. Its ``current_sha256`` is the digest now stored.
+            EntitySDKError: If the input is invalid or the request fails.
         """
         return core.replace_asset_file(
             api_url=self.api_url,
@@ -543,7 +550,10 @@ class Client:
         content.
 
         The call uses the admin route. The caller must be a service admin, and the asset's
-        label must allow replacing that content type. A body larger than 150 MiB is refused.
+        label must allow replacing that content type. Bytes or a seekable stream larger than
+        ``settings.asset_post_max_size`` bytes are refused before they are sent. The size of a
+        non-seekable stream can't be checked locally: it is sent in full, and entitycore refuses
+        it with HTTP 422 when it is too large.
 
         Args:
             entity_id: Resource id of the entity.
@@ -556,6 +566,11 @@ class Client:
 
         Returns:
             The asset with its new size and sha256 digest.
+
+        Raises:
+            AssetVersionMismatchError: If the content changed since ``expected_sha256`` was
+                read. Its ``current_sha256`` is the digest now stored.
+            EntitySDKError: If the input is invalid or the request fails.
         """
         return core.replace_asset_content(
             api_url=self.api_url,
@@ -627,21 +642,29 @@ class Client:
         entity_id: ID,
         entity_type: type[Entity],
         asset_id: ID,
-        paths: dict[os.PathLike, os.PathLike],
+        paths: dict[str | os.PathLike, os.PathLike],
         project_context: ProjectContext | None = None,
-        max_concurrency: int = 10,
+        transfer_config: DirectoryAddFilesTransferConfig | None = None,
     ) -> Asset:
         """Add files to an existing directory asset.
 
-        ``paths`` maps each path inside the directory to a local file. The backend returns one
-        presigned URL per file, and the bytes are uploaded directly to storage with the headers
-        it signed. A path that already exists is refused. Each file must be at most 5 GiB.
-        More than 10 files are sent in batches of 10. The directory label must allow new files,
+        ``paths`` maps each path inside the directory to a local file. Paths are normalized, so
+        ``"figs/"`` and ``"figs"`` name the same file and can't both be given. A path that
+        already exists in the directory is refused. The directory label must allow new files,
         and the entity must be private.
 
-        Upload links are short-lived. When an upload fails with HTTP 403, call this again for
-        the files that are still missing. A failure can leave files from an earlier batch
-        already stored.
+        Unlike ``upload_directory``, this doesn't use multipart uploads: entitycore has no
+        multipart endpoint for adding files, so each file is one PUT to storage. That's why
+        each file must be at most ``entitysdk.config.S3_SINGLE_PUT_MAX_SIZE`` bytes (5 GiB),
+        and why a failed transfer restarts from the beginning of the file.
+
+        The backend signs one short-lived upload link per file. Each request asks for at most
+        ``transfer_config.max_concurrency`` links, and at most
+        ``settings.directory_add_files_max``, so every link is used as soon as it is signed.
+
+        When something fails, ``DirectoryAddFilesError`` lists the ``stored``, ``failed`` and
+        ``not_attempted`` paths. Files of earlier batches stay stored. To finish, call this again
+        with the failed and not attempted paths only.
 
         Args:
             entity_id: Resource id of the entity.
@@ -649,10 +672,15 @@ class Client:
             asset_id: Id of the directory asset.
             paths: Mapping of paths relative to the directory to local file paths.
             project_context: Optional project context.
-            max_concurrency: Maximum number of concurrent uploads to storage.
+            transfer_config: Optional upload configuration. If not specified, uses the defaults
+                from ``DirectoryAddFilesTransferConfig``.
 
         Returns:
             The directory asset.
+
+        Raises:
+            EntitySDKError: If the input is invalid. Nothing was sent.
+            DirectoryAddFilesError: If a request or an upload fails.
         """
         context = self._optional_user_context(override_context=project_context, admin=False)
         return core.add_directory_files(
@@ -660,11 +688,11 @@ class Client:
             entity_id=entity_id,
             entity_type=entity_type,
             asset_id=asset_id,
-            paths={Path(relative): Path(local) for relative, local in paths.items()},
+            paths=dict(paths),
             project_context=context,
             http_client=self._http_client,
             token_manager=self._token_manager,
-            max_concurrency=max_concurrency,
+            transfer_config=transfer_config or DirectoryAddFilesTransferConfig(),
         )
 
     @validate_call

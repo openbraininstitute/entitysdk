@@ -2,6 +2,7 @@ import uuid
 
 import pytest
 
+from entitysdk.config import settings
 from entitysdk.exception import EntitySDKError
 from entitysdk.models import Asset
 from entitysdk.types import AssetLabel, ContentType, StorageType
@@ -95,3 +96,17 @@ def test_filter_assets__invalid_keys(assets):
         test_module.filter_assets(
             assets, selection={"content_type": ContentType.application_json, "foo": "bar"}
         )
+
+
+def test_ensure_asset_post_size(monkeypatch):
+    monkeypatch.setattr(settings, "asset_post_max_size", 10)
+    test_module.ensure_asset_post_size(0)
+    test_module.ensure_asset_post_size(10)
+    with pytest.raises(
+        EntitySDKError, match="File is 11 bytes. A replaced file must be at most 10 bytes."
+    ):
+        test_module.ensure_asset_post_size(11)
+
+
+def test_asset_post_max_size_defaults_to_150_mib():
+    assert settings.asset_post_max_size == 150 * 1024**2

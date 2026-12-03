@@ -7,6 +7,7 @@ from pathlib import Path
 
 from entitysdk import serdes
 from entitysdk.common import ProjectContext
+from entitysdk.config import S3_SINGLE_PUT_MAX_SIZE
 from entitysdk.exception import EntitySDKError
 from entitysdk.models.asset import Asset, AssetWithUploadMeta, LocalAssetMetadata
 from entitysdk.models.entity import Entity
@@ -22,16 +23,12 @@ from entitysdk.schemas.asset import (
     MultipartDirectoryUploadTransferConfig,
     MultipartUploadTransferConfig,
     PartUpload,
-    PresignedUpload,
 )
 from entitysdk.token_manager import TokenManager
 from entitysdk.types import ID
 from entitysdk.utils.execution import execute_with_retry
 from entitysdk.utils.filesystem import get_filesize
 from entitysdk.utils.http import (
-    CONNECTION_BACKOFF_BASE,
-    CONNECTION_MAX_ATTEMPTS,
-    CONNECTION_PHASE_EXCEPTIONS,
     ConnectError,
     ConnectTimeout,
     HTTPClient,
@@ -68,7 +65,7 @@ RETRIABLE_EXCEPTIONS = (
 STREAM_DATA_BUFFER_SIZE = 256 * 1024
 
 S3_DEFAULT_PART_SIZE = 64 * 1024 * 1024  # 64 MiB
-S3_MAX_PART_SIZE = 5 * 1024 * 1024 * 1024  # 5 GiB
+S3_MAX_PART_SIZE = S3_SINGLE_PUT_MAX_SIZE  # one part is one PUT
 S3_MAX_PARTS = 10_000
 
 
@@ -569,76 +566,3 @@ def _complete_upload_directory(
         project_context=project_context,
     )
     return serdes.deserialize_model_json(response.content, Asset)
-
-
-def upload_presigned_files(
-    files: list[PresignedUpload],
-    *,
-    http_client: HTTPClient,
-    max_concurrency: int,
-) -> None:
-    """PUT files to presigned URLs.
-
-    The headers are part of the signature and are sent unchanged, with the signed
-    ``Content-Length``, so the body is not chunked.
-
-    A connection failure before the request is sent is retried. A failure after the body may
-    have reached storage is not retried, because a second PUT to the same name is refused.
-
-    Args:
-        files: Files to upload, with the relative path, local path, URL, signed headers, and size.
-        http_client: HTTP client to use for the uploads.
-        max_concurrency: Maximum number of concurrent uploads.
-
-    Raises:
-        EntitySDKError: If an upload fails.
-    """
-    if max_concurrency > 1 and len(files) > 1:
-        with ThreadPoolExecutor(max_workers=min(max_concurrency, len(files))) as pool:
-            list(pool.map(lambda upload: _put_presigned_file(upload, http_client), files))
-        return
-    for upload in files:
-        _put_presigned_file(upload, http_client)
-
-
-def _put_presigned_file(upload: PresignedUpload, http_client: HTTPClient) -> None:
-    """PUT one file to a presigned URL using the signed headers."""
-
-    def _send() -> None:
-        body = iter_bytes_chunk(
-            path=upload.local_path,
-            offset=0,
-            size=upload.size,
-            buffer_size=STREAM_DATA_BUFFER_SIZE,
-        )
-        response = http_client.put(
-            url=upload.url,
-            content=body,
-            headers=upload.headers,
-            timeout=TIMEOUT,
-        )
-        response.raise_for_status()
-
-    try:
-        execute_with_retry(
-            _send,
-            max_attempts=CONNECTION_MAX_ATTEMPTS,
-            backoff_base=CONNECTION_BACKOFF_BASE,
-            retry_on=CONNECTION_PHASE_EXCEPTIONS,
-        )
-    except RequestError as exc:
-        raise EntitySDKError(f"Failed to upload {upload.relative_path}: {exc!r}") from exc
-    except HTTPStatusError as exc:
-        message = (
-            f"Failed to upload {upload.relative_path}: HTTP {exc.response.status_code}\n"
-            f"{exc.response.text}"
-        )
-        if exc.response.status_code == 403:
-            message += (
-                "\nThe upload link may have expired. Call add_directory_files again for this file."
-            )
-        elif exc.response.status_code == 412:
-            message += (
-                "\nThe path was created before this upload finished, so the bytes were not written."
-            )
-        raise EntitySDKError(message) from exc

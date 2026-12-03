@@ -51,3 +51,10 @@ def test_get_entity_derivations_endpoint(api_url):
         api_url=api_url, entity_type=Entity, entity_id="1", admin=True
     )
     assert res == f"{api_url}/admin/entity/1/derived-from"
+
+
+def test_add_files_endpoint_directory(api_url):
+    res = test_module.add_files_endpoint_directory(
+        api_url=api_url, entity_type=Entity, entity_id="1", asset_id="2"
+    )
+    assert res == f"{api_url}/entity/1/assets/2/directory/add"
