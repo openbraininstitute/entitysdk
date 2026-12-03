@@ -9,7 +9,7 @@ from typing import Literal, TypeVar
 from entitysdk import serdes
 from entitysdk.common import ProjectContext
 from entitysdk.config import settings
-from entitysdk.exception import EntitySDKError
+from entitysdk.exception import AssetVersionMismatchError, EntitySDKError
 from entitysdk.models.asset import (
     Asset,
     DetailedFileList,
@@ -22,11 +22,17 @@ from entitysdk.multipart_upload import (
     calculate_part_count,
     multipart_upload_asset_directory,
     multipart_upload_asset_file,
+)
+from entitysdk.presigned_upload import (
+    LocalFile,
+    directory_add_files_error,
+    pair_presigned_uploads,
+    prepare_directory_add_files,
     upload_presigned_files,
 )
 from entitysdk.result import IteratorResult
 from entitysdk.route import (
-    directory_add_files_endpoint,
+    add_files_endpoint_directory,
     get_assets_endpoint,
     get_entities_endpoint,
     get_entity_derivations_endpoint,
@@ -35,6 +41,7 @@ from entitysdk.route import (
 from entitysdk.schemas.asset import (
     DirectoryAddFilesRequest,
     DirectoryAddFilesResponse,
+    DirectoryAddFilesTransferConfig,
     MultipartDirectoryFileRequest,
     MultipartDirectoryUploadRequest,
     MultipartDirectoryUploadTransferConfig,
@@ -50,21 +57,22 @@ from entitysdk.types import (
     DerivationType,
     FetchContentStrategy,
     FetchFileStrategy,
+    StrOrPath,
 )
 from entitysdk.utils.asset import (
     ensure_asset_post_size,
-    pair_presigned_uploads,
-    prepare_directory_add_files,
     resolve_asset_path,
 )
 from entitysdk.utils.filesystem import (
     create_dir,
-    filename_component,
     get_filesize,
+    validate_file_name,
     validate_filename_extension_consistency,
 )
 from entitysdk.utils.http import (
     HTTPClient,
+    HTTPResponse,
+    HTTPStatusError,
     HTTPTimeout,
     RequestError,
     make_db_api_request,
@@ -529,8 +537,13 @@ def replace_asset_content(
     The request is ``PUT`` on the admin asset route, with ``If-Match`` set to
     ``expected_sha256``. The backend writes the new bytes only when that digest is still
     current, and it requires the same content type as the asset.
+
+    Raises:
+        AssetVersionMismatchError: If the content changed since ``expected_sha256`` was read.
+        EntitySDKError: If the input is invalid or the request fails.
     """
-    name = filename_component(file_name)
+    name = validate_file_name(file_name)
+    if_match = quoted_sha256_if_match(expected_sha256)
     if (size := content_size(asset_content)) is not None:
         ensure_asset_post_size(size)
     url = get_assets_endpoint(
@@ -540,15 +553,35 @@ def replace_asset_content(
         asset_id=asset_id,
         admin=True,
     )
-    response = make_db_api_request(
-        url=url,
-        method="PUT",
-        files={"file": (name, asset_content, content_type)},
-        headers={"If-Match": quoted_sha256_if_match(expected_sha256)},
-        token_manager=token_manager,
-        http_client=http_client,
-    )
+    try:
+        response = make_db_api_request(
+            url=url,
+            method="PUT",
+            files={"file": (name, asset_content, content_type)},
+            headers={"If-Match": if_match},
+            token_manager=token_manager,
+            http_client=http_client,
+        )
+    except EntitySDKError as exc:
+        cause = exc.__cause__
+        if isinstance(cause, HTTPStatusError) and cause.response.status_code == 412:
+            current = _reported_sha256(cause.response)
+            raise AssetVersionMismatchError(
+                f"Asset {asset_id} changed since it was read, so nothing was written. "
+                f"Its current sha256 is {current}. Read it again, then replace it.",
+                current_sha256=current,
+            ) from cause
+        raise
     return serdes.deserialize_model_json(response.content, Asset)
+
+
+def _reported_sha256(response: HTTPResponse) -> str | None:
+    """Return the current digest that entitycore reports with an HTTP 412, if any."""
+    try:
+        digest = response.json()["details"]["sha256_digest"]
+    except (ValueError, KeyError, TypeError):
+        return None
+    return digest if isinstance(digest, str) else None
 
 
 def add_directory_files(
@@ -557,45 +590,91 @@ def add_directory_files(
     entity_id: ID,
     entity_type: type[Entity],
     asset_id: ID,
-    paths: dict[Path, Path],
+    paths: dict[StrOrPath, StrOrPath],
     project_context: ProjectContext | None,
     token_manager: TokenManager,
     http_client: HTTPClient,
-    max_concurrency: int,
+    transfer_config: DirectoryAddFilesTransferConfig,
 ) -> Asset:
-    """Add files to an existing directory asset and upload their bytes."""
-    if max_concurrency < 1:
-        raise EntitySDKError("max_concurrency must be at least 1.")
-    prepared = prepare_directory_add_files(paths)
-    L.info("Adding %d file(s) to directory asset %s", len(prepared), asset_id)
-    url = directory_add_files_endpoint(
+    """Add files to an existing directory asset and upload their bytes.
+
+    Each request asks for at most ``transfer_config.max_concurrency`` upload links, and at most
+    ``settings.directory_add_files_max``, so every link is used as soon as it is signed. A
+    batch is requested only after the previous one is stored.
+
+    Raises:
+        EntitySDKError: If the input is invalid. Nothing was sent.
+        DirectoryAddFilesError: If a request or an upload fails. It lists the stored, failed and
+            not attempted paths.
+    """
+    if not paths:
+        raise EntitySDKError("At least one file is required.")
+    files = prepare_directory_add_files(paths)
+    L.info("Adding %d file(s) to directory asset %s", len(files), asset_id)
+    url = add_files_endpoint_directory(
         api_url=api_url,
         entity_id=entity_id,
         entity_type=entity_type,
         asset_id=asset_id,
     )
-    asset: Asset | None = None
-    batch_size = settings.directory_add_files_max
-    for start in range(0, len(prepared), batch_size):
-        batch = prepared[start : start + batch_size]
-        request = DirectoryAddFilesRequest(files=[item for item, _local in batch])
-        response = make_db_api_request(
-            url=url,
-            method="POST",
-            json=request.model_dump(mode="json"),
-            project_context=project_context,
-            token_manager=token_manager,
+    batch_size = min(settings.directory_add_files_max, transfer_config.max_concurrency)
+    batches = [files[start : start + batch_size] for start in range(0, len(files), batch_size)]
+    stored: list[str] = []
+    assets: list[Asset] = []
+    for index, batch in enumerate(batches):
+        not_attempted = [file.path for later in batches[index + 1 :] for file in later]
+        try:
+            added = _request_directory_add_links(
+                url=url,
+                batch=batch,
+                project_context=project_context,
+                token_manager=token_manager,
+                http_client=http_client,
+            )
+            uploads = pair_presigned_uploads(batch, added)
+        except (EntitySDKError, ValueError) as exc:
+            raise directory_add_files_error(
+                asset_id=asset_id,
+                stored=stored,
+                failed=dict.fromkeys((file.path for file in batch), exc),
+                not_attempted=not_attempted,
+            ) from exc
+        failed = upload_presigned_files(
+            uploads,
             http_client=http_client,
+            max_concurrency=transfer_config.max_concurrency,
         )
-        added = DirectoryAddFilesResponse.model_validate_json(response.content)
-        upload_presigned_files(
-            files=pair_presigned_uploads(batch, added),
-            http_client=http_client,
-            max_concurrency=max_concurrency,
-        )
-        asset = added.asset
-    assert asset is not None  # prepare_directory_add_files refuses an empty mapping
-    return asset
+        stored.extend(file.path for file in batch if file.path not in failed)
+        if failed:
+            raise directory_add_files_error(
+                asset_id=asset_id,
+                stored=stored,
+                failed=failed,
+                not_attempted=not_attempted,
+            )
+        assets.append(added.asset)
+    return assets[-1]
+
+
+def _request_directory_add_links(
+    *,
+    url: str,
+    batch: list[LocalFile],
+    project_context: ProjectContext | None,
+    token_manager: TokenManager,
+    http_client: HTTPClient,
+) -> DirectoryAddFilesResponse:
+    """Ask the backend to sign one upload link per file of the batch."""
+    request = DirectoryAddFilesRequest(files=[file.to_request() for file in batch])
+    response = make_db_api_request(
+        url=url,
+        method="POST",
+        json=request.model_dump(mode="json"),
+        project_context=project_context,
+        token_manager=token_manager,
+        http_client=http_client,
+    )
+    return DirectoryAddFilesResponse.model_validate_json(response.content)
 
 
 def list_directory(

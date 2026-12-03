@@ -1,17 +1,13 @@
 """Asset related schemas."""
 
 from pathlib import Path
-from typing import Annotated, NamedTuple
+from typing import Annotated
 
-from pydantic import AfterValidator, Field, model_validator
+from pydantic import Field, model_validator
 
 from entitysdk.models.asset import Asset, AssetWithUploadMeta
 from entitysdk.schemas.base import Schema
 from entitysdk.types import AssetLabel, ContentType
-from entitysdk.utils.filesystem import (
-    find_directory_path_conflicts,
-    validate_relative_path_str,
-)
 from entitysdk.utils.io import SHA256_HEX_PATTERN
 
 
@@ -41,6 +37,21 @@ class MultipartUploadTransferConfig(Schema):
     preferred_part_count: Annotated[
         int, Field(description="Preferred number of parts for the upload.")
     ] = 100
+
+
+class DirectoryAddFilesTransferConfig(Schema):
+    """Configuration for adding files to an existing directory asset."""
+
+    max_concurrency: Annotated[
+        int,
+        Field(
+            ge=1,
+            description=(
+                "Maximum number of files uploaded at the same time. Each request asks for at most "
+                "this many upload links, so every link is used as soon as it is signed."
+            ),
+        ),
+    ] = 10
 
 
 class MultipartDirectoryUploadTransferConfig(Schema):
@@ -124,13 +135,13 @@ class MultipartDirectoryUploadResponse(Schema):
     files: list[AssetWithUploadMeta]
 
 
-RelativePathStr = Annotated[str, AfterValidator(validate_relative_path_str)]
-
-
 class DirectoryAddFile(Schema):
     """One file to add to an existing directory asset."""
 
-    path: RelativePathStr
+    path: Annotated[
+        str,
+        Field(description="Normalized POSIX path of the file, relative to the directory."),
+    ]
     size: Annotated[
         int,
         Field(
@@ -155,13 +166,6 @@ class DirectoryAddFilesRequest(Schema):
         Field(min_length=1),
     ]
 
-    @model_validator(mode="after")
-    def verify_paths(self):
-        """Refuse a repeated path, or a path that is also a folder of another path."""
-        if message := find_directory_path_conflicts([file.path for file in self.files]):
-            raise ValueError(message)
-        return self
-
 
 class DirectoryAddFilesResponse(Schema):
     """Presigned upload links for files added to a directory asset."""
@@ -169,13 +173,3 @@ class DirectoryAddFilesResponse(Schema):
     asset: Asset
     files: dict[Path, str]
     headers: dict[Path, dict[str, str]]
-
-
-class PresignedUpload(NamedTuple):
-    """One local file paired with the presigned link and headers the backend signed."""
-
-    relative_path: str
-    local_path: Path
-    url: str
-    headers: dict[str, str]
-    size: int

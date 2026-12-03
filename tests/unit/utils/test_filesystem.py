@@ -74,60 +74,95 @@ def test_validate_filename_extension_consistency(tmp_path):
     assert test_module.validate_filename_extension_consistency(tmp_path / "foo.txt", ".TXT")
 
 
-def test_validate_no_control_chars():
-    assert test_module.validate_no_control_chars("foo.txt") == "foo.txt"
-    with pytest.raises(ValueError, match="Control characters"):
-        test_module.validate_no_control_chars("foo\x00.txt")
+@pytest.mark.parametrize(
+    ("path", "expected"),
+    [
+        ("a.txt", "a.txt"),
+        ("a/b/c.txt", "a/b/c.txt"),
+        ("a//b", "a/b"),
+        ("a/./b", "a/b"),
+        ("./a", "a"),
+        ("a/", "a"),
+        ("a b/ü.txt", "a b/ü.txt"),
+        ("a\\b", "a\\b"),
+        (Path("x") / "y.txt", "x/y.txt"),
+    ],
+)
+def test_normalize_relative_path(path, expected):
+    assert test_module.normalize_relative_path(path) == expected
 
 
 @pytest.mark.parametrize(
-    "path",
-    ["", "/abs/a.txt", "../a.txt", "a/../b.txt", "foo/", "./foo"],
+    ("path", "match"),
+    [
+        ("", "must be relative"),
+        (".", "must be relative"),
+        ("./", "must be relative"),
+        ("/abs/a.txt", "must be relative"),
+        (Path("/abs"), "must be relative"),
+        ("..", "must not contain '..'"),
+        ("../a.txt", "must not contain '..'"),
+        ("a/../b.txt", "must not contain '..'"),
+        ("a\x00.txt", "Control characters"),
+        ("a\t.txt", "Control characters"),
+        ("a/\x7f", "Control characters"),
+    ],
 )
-def test_validate_relative_path_str_rejects_invalid_paths(path):
-    with pytest.raises(ValueError):
-        test_module.validate_relative_path_str(path)
+def test_normalize_relative_path_rejects(path, match):
+    with pytest.raises(EntitySDKError, match=match):
+        test_module.normalize_relative_path(path)
 
 
-def test_validate_relative_path_str_rejects_control_characters():
-    with pytest.raises(ValueError, match="Control characters"):
-        test_module.validate_relative_path_str("foo\x00.txt")
+@pytest.mark.parametrize("name", ["log.md", "a b.txt", ".hidden", "ü.txt", "a..b"])
+def test_validate_file_name_accepts(name):
+    assert test_module.validate_file_name(name) == name
 
 
-def test_validate_relative_path_str_accepts_a_nested_path():
-    assert test_module.validate_relative_path_str("figures/rate.png") == "figures/rate.png"
+@pytest.mark.parametrize(
+    ("name", "match"),
+    [
+        ("", "Invalid file name"),
+        (".", "Invalid file name"),
+        ("..", "Invalid file name"),
+        ("/", "Invalid file name"),
+        ("a/b.txt", "Invalid file name"),
+        ("foo/", "Invalid file name"),
+        ("./foo", "Invalid file name"),
+        ("/foo", "Invalid file name"),
+        ("foo\x00.txt", "Control characters"),
+        ("foo\n", "Control characters"),
+    ],
+)
+def test_validate_file_name_rejects(name, match):
+    with pytest.raises(EntitySDKError, match=match):
+        test_module.validate_file_name(name)
 
 
-@pytest.mark.parametrize("name", ["", ".", "..", "a/b.txt", "foo/", "./foo"])
-def test_validate_filename_component_rejects_invalid_names(name):
-    with pytest.raises(ValueError):
-        test_module.validate_filename_component(name)
+@pytest.mark.parametrize(
+    "paths",
+    [
+        [],
+        ["a.png"],
+        ["a.png", "b/c.png"],
+        ["a/b", "a/c"],
+        ["ab", "a/b"],
+        ["a.txt", "a.txt.bak"],
+    ],
+)
+def test_ensure_no_file_folder_clashes_accepts(paths):
+    test_module.ensure_no_file_folder_clashes(paths)
 
 
-def test_validate_filename_component_rejects_control_characters():
-    with pytest.raises(ValueError, match="Control characters"):
-        test_module.validate_filename_component("foo\x00.txt")
-
-
-def test_find_directory_path_conflicts_finds_duplicates():
-    assert (
-        test_module.find_directory_path_conflicts(["a.png", "a.png"])
-        == "Filenames must be unique within the directory."
-    )
-
-
-def test_find_directory_path_conflicts_finds_file_and_folder_clashes():
-    assert test_module.find_directory_path_conflicts(["a", "a/b.png"]) == (
-        "These paths are both a file and a folder: a"
-    )
-
-
-def test_find_directory_path_conflicts_accepts_distinct_paths():
-    assert test_module.find_directory_path_conflicts(["a.png", "b/c.png"]) is None
-
-
-def test_relative_posix_and_filename_component_raise_entity_sdk_errors():
-    with pytest.raises(EntitySDKError, match="relative"):
-        test_module.relative_posix(Path("../secret.txt"))
-    with pytest.raises(EntitySDKError, match="Invalid file name"):
-        test_module.filename_component("notes/log.md")
+@pytest.mark.parametrize(
+    ("paths", "clashes"),
+    [
+        (["a", "a/b.png"], "a"),
+        (["a/b/c", "a"], "a"),
+        (["a/b", "a/b/c/d", "a"], "a, a/b"),
+        (["x/y", "x/y/z", "m", "m/n"], "m, x/y"),
+    ],
+)
+def test_ensure_no_file_folder_clashes_rejects(paths, clashes):
+    with pytest.raises(EntitySDKError) as exc:
+        test_module.ensure_no_file_folder_clashes(paths)
+    assert str(exc.value) == f"These paths are both a file and a folder: {clashes}"
