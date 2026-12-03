@@ -5,6 +5,10 @@ from typing import Annotated, Literal
 from pydantic import Field
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
+# S3 limit for one PUT, either a whole object or one part of a multipart upload. Same as
+# entitycore's S3_SINGLE_PUT_MAX_SIZE default, and fixed by S3, so it is not a setting.
+S3_SINGLE_PUT_MAX_SIZE = 5 * 1024**3
+
 
 class Settings(BaseSettings):
     """Constants for this library."""
@@ -70,6 +74,27 @@ class Settings(BaseSettings):
     download_stream_data_buffer_size: Annotated[
         int, Field(description="Buffer size in bytes for streaming downloads.")
     ] = 256 * 1024
+    # Copies of entitycore settings, checked locally to fail before sending any bytes. Keep
+    # them equal to the server values. When those change, override them with the matching
+    # environment variables.
+    asset_post_max_size: Annotated[
+        int,
+        Field(
+            description=(
+                "Maximum size in bytes for a small-file asset upload or replace. "
+                "Same as entitycore's API_ASSET_POST_MAX_SIZE."
+            ),
+        ),
+    ] = 150 * 1024**2
+    directory_add_files_max: Annotated[
+        int,
+        Field(
+            description=(
+                "Maximum number of files accepted in one directory-add request. "
+                "Same as entitycore's DIRECTORY_ADD_FILES_MAX."
+            ),
+        ),
+    ] = 10
 
 
 settings = Settings()
