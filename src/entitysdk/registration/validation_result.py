@@ -212,10 +212,12 @@ def _replace_assets(
 ) -> None:
     """Make ``files`` the ``label`` assets of a ValidationResult, keyed by file name.
 
-    An asset whose path is one of the new file names is replaced by that file, new
-    names are uploaded, and the remaining assets with ``label`` are deleted last.
-    entitycore allows one asset per path, so a same-named asset is deleted just
-    before its replacement is uploaded (``Client.update_asset_file``).
+    Assets whose path is one of the new file names are replaced first, the remaining
+    assets with ``label`` are deleted next, and new names are uploaded last. entitycore
+    allows one asset per path, so a same-named asset is deleted just before its
+    replacement is uploaded (``Client.update_asset_file``). Every existing asset is thus
+    deleted before anything is uploaded: a user who may not delete them fails on the
+    first request, before anything changes.
     """
     existing = [
         asset
@@ -234,20 +236,21 @@ def _replace_assets(
                 file_path=file_path,
                 file_content_type=content_type,
             )
-        else:
-            client.upload_file(
-                entity_id=validation_result_id,
-                entity_type=ValidationResult,
-                file_path=file_path,
-                file_content_type=content_type,
-                asset_label=label,
-            )
     for asset in existing:
         if asset.path not in files:
             client.delete_asset(
                 entity_id=validation_result_id,
                 entity_type=ValidationResult,
                 asset_id=asset.id,
+            )
+    for file_name, (file_path, content_type) in files.items():
+        if file_name not in by_path:
+            client.upload_file(
+                entity_id=validation_result_id,
+                entity_type=ValidationResult,
+                file_path=file_path,
+                file_content_type=content_type,
+                asset_label=label,
             )
 
 
@@ -261,9 +264,16 @@ def update_validation_result(
 ) -> ValidationResult:
     """Update the verdict of an existing ValidationResult and, optionally, its assets.
 
-    Unlike :func:`register_validation_result`, nothing is looked up: the caller
-    chooses the result to update. All inputs are checked before anything changes,
-    and only the assets passed in are replaced.
+    Unlike :func:`register_validation_result`, nothing is looked up by name: the
+    caller chooses the result to update. All inputs are checked before anything
+    changes, and only the assets passed in are replaced.
+
+    entitycore lets any project member update a private result, but only its creator
+    or a project admin may delete its assets. The assets are therefore replaced before
+    the verdict: a user who may not delete them fails before anything changes. The
+    update is not atomic: if a request fails part-way, the verdict is unchanged, the
+    assets replaced until then stay replaced, and an asset whose replacement failed to
+    upload is lost (entitycore allows one asset per path, so it is deleted first).
 
     Args:
         client: Entitysdk client.
@@ -271,7 +281,8 @@ def update_validation_result(
         passed: The new verdict.
         figure_files: ``.pdf``/``.png`` files that replace the result's
             ``validation_result_figure`` assets; figures not among them are
-            deleted. ``None`` keeps the existing figures.
+            deleted. ``None`` keeps the existing figures; an empty list is
+            rejected, so figures are never removed by accident.
         details_text: Text that replaces the result's ``validation_result_details``
             asset (same file name as :func:`register_validation_result` uses).
             ``None`` keeps the existing details.
@@ -280,24 +291,22 @@ def update_validation_result(
         The updated ValidationResult.
 
     Raises:
-        ValueError: If a figure file is missing, unsupported or named like another,
-            or ``details_text`` is empty. Nothing is changed then.
+        ValueError: If ``figure_files`` is empty, a figure file is missing, unsupported
+            or named like another, or ``details_text`` is empty. Nothing is changed then.
     """
+    if figure_files is not None and not figure_files:
+        raise ValueError("figure_files is empty; pass None to keep the existing figures.")
     figures = None if figure_files is None else _checked_figures(figure_files)
     if details_text is not None and not details_text.strip():
         raise ValueError("details_text is empty; pass None to keep the existing details.")
 
-    # The verdict first: on a result owned by another user this fails (403) before any
-    # asset is touched.
-    validation_result = client.update_entity(
-        entity_id=validation_result_id,
-        entity_type=ValidationResult,
-        attrs_or_entity={"passed": passed},
-    )
+    # Assets before the verdict, see above.
     if figures is not None:
         _replace_assets(client, validation_result_id, AssetLabel.validation_result_figure, figures)
     if details_text is not None:
-        details_name = f"{validation_result.name.replace(' ', '')}_validation_details.txt"
+        # the details file is named after the result, as in register_validation_result
+        name = client.get_entity(entity_id=validation_result_id, entity_type=ValidationResult).name
+        details_name = f"{name.replace(' ', '')}_validation_details.txt"
         with tempfile.TemporaryDirectory() as tmpdir:
             details_path = Path(tmpdir) / details_name
             details_path.write_text(details_text, encoding="utf-8")
@@ -307,6 +316,11 @@ def update_validation_result(
                 AssetLabel.validation_result_details,
                 {details_name: (details_path, ContentType.text_plain)},
             )
+    validation_result = client.update_entity(
+        entity_id=validation_result_id,
+        entity_type=ValidationResult,
+        attrs_or_entity={"passed": passed},
+    )
     L.info(
         "Updated ValidationResult(id=%s, name=%r, passed=%s)",
         validation_result.id,

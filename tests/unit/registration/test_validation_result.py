@@ -6,6 +6,7 @@ from unittest.mock import MagicMock
 
 import pytest
 
+from entitysdk.exception import EntitySDKError
 from entitysdk.models import ValidationResult
 from entitysdk.registration.validation_result import (
     _detect_validation_name,
@@ -370,6 +371,9 @@ def _update_client(assets=()):
             **attrs_or_entity,
         )
     )
+    client.get_entity.return_value = ValidationResult(
+        name="Spiking Validation", validated_entity_id=uuid.uuid4(), passed=False
+    )
     client.get_entity_assets.return_value.all.return_value = list(assets)
     return client
 
@@ -385,6 +389,7 @@ def test_update_validation_result_verdict_only_keeps_assets():
     client.update_entity.assert_called_once_with(
         entity_id=result_id, entity_type=ValidationResult, attrs_or_entity={"passed": True}
     )
+    client.get_entity.assert_not_called()
     client.get_entity_assets.assert_not_called()
     client.upload_file.assert_not_called()
     client.delete_asset.assert_not_called()
@@ -409,8 +414,12 @@ def test_update_validation_result_replaces_figures(tmp_path):
         figure_files=[traces, thumbnail],
     )
 
-    # the verdict is updated before any asset is touched
-    assert client.method_calls[0][0] == "update_entity"
+    names = [name for name, *_ in client.method_calls]
+    # existing figures are replaced or deleted before anything new is uploaded, and the
+    # verdict is updated last
+    assert names.index("update_asset_file") < names.index("delete_asset")
+    assert names.index("delete_asset") < names.index("upload_file") < names.index("update_entity")
+    assert names[-1] == "update_entity"
     replaced = client.update_asset_file.call_args.kwargs
     assert replaced["asset_id"] == same.id
     assert replaced["file_path"] == traces
@@ -418,10 +427,65 @@ def test_update_validation_result_replaces_figures(tmp_path):
     assert uploaded["file_path"] == thumbnail
     assert uploaded["file_content_type"] == ContentType.image_png
     assert uploaded["asset_label"] == AssetLabel.validation_result_figure
-    # only the stale figure is deleted, after the replacements; the details are kept
+    # only the stale figure is deleted; the details are kept
     assert [c.kwargs["asset_id"] for c in client.delete_asset.call_args_list] == [stale.id]
-    names = [name for name, *_ in client.method_calls]
-    assert names.index("delete_asset") > names.index("upload_file")
+
+
+def test_update_validation_result_keeps_the_verdict_when_assets_cannot_be_replaced(tmp_path):
+    """Another project member may update the verdict but not delete the creator's assets."""
+    client = _update_client([_asset("traces.pdf", AssetLabel.validation_result_figure)])
+    client.update_asset_file.side_effect = EntitySDKError("403 Forbidden")
+    traces = tmp_path / "traces.pdf"
+    traces.write_bytes(b"pdf")
+
+    with pytest.raises(EntitySDKError):
+        update_validation_result(
+            client=client,
+            validation_result_id=uuid.uuid4(),
+            passed=True,
+            figure_files=[traces],
+        )
+    client.upload_file.assert_not_called()
+    client.update_entity.assert_not_called()
+
+
+def test_update_validation_result_deletes_before_uploading_new_names(tmp_path):
+    """With only new file names, the first write is still a delete of an existing figure."""
+    client = _update_client([_asset("old.pdf", AssetLabel.validation_result_figure)])
+    client.delete_asset.side_effect = EntitySDKError("403 Forbidden")
+    new = tmp_path / "new.pdf"
+    new.write_bytes(b"pdf")
+
+    with pytest.raises(EntitySDKError):
+        update_validation_result(
+            client=client, validation_result_id=uuid.uuid4(), passed=True, figure_files=[new]
+        )
+    client.upload_file.assert_not_called()
+    client.update_entity.assert_not_called()
+
+
+def test_update_validation_result_replaces_figures_and_details_separately(tmp_path):
+    figure = _asset("traces.pdf", AssetLabel.validation_result_figure)
+    details = _asset(
+        "SpikingValidation_validation_details.txt", AssetLabel.validation_result_details
+    )
+    client = _update_client([figure, details])
+    traces = tmp_path / "traces.pdf"
+    traces.write_bytes(b"pdf")
+
+    update_validation_result(
+        client=client,
+        validation_result_id=uuid.uuid4(),
+        passed=True,
+        figure_files=[traces],
+        details_text="Validation passed.",
+    )
+
+    # each label replaces only its own asset
+    replaced = [c.kwargs["asset_id"] for c in client.update_asset_file.call_args_list]
+    assert replaced == [figure.id, details.id]
+    client.delete_asset.assert_not_called()
+    client.upload_file.assert_not_called()
 
 
 @pytest.mark.parametrize("existing", [True, False])
@@ -448,6 +512,7 @@ def test_update_validation_result_replaces_details(existing):
     assert call["file_path"].name == "SpikingValidation_validation_details.txt"
     assert call["file_content_type"] == ContentType.text_plain
     client.delete_asset.assert_not_called()
+    assert client.method_calls[-1][0] == "update_entity"
 
 
 @pytest.mark.parametrize(
@@ -457,6 +522,7 @@ def test_update_validation_result_replaces_details(existing):
         (["figure.svg"], None, "Unsupported"),
         (["traces.pdf", "sub/traces.pdf"], None, "Several validation figures"),
         (None, "  ", "details_text is empty"),
+        ([], None, "figure_files is empty"),
     ],
 )
 def test_update_validation_result_rejects_bad_inputs_before_changing(
