@@ -367,12 +367,13 @@ def _update_client(assets=()):
         ValidationResult(
             id=entity_id,
             name="Spiking Validation",
+            description="",
             validated_entity_id=uuid.uuid4(),
             **attrs_or_entity,
         )
     )
     client.get_entity.return_value = ValidationResult(
-        name="Spiking Validation", validated_entity_id=uuid.uuid4(), passed=False
+        name="Spiking Validation", description="", validated_entity_id=uuid.uuid4(), passed=False
     )
     client.get_entity_assets.return_value.all.return_value = list(assets)
     return client
