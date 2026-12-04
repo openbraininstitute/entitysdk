@@ -37,6 +37,33 @@ class AgentType(StrEnum):
     consortium = "consortium"
 
 
+class AnalysisNotebookEnvironmentReadExpand(StrEnum):
+    generated_from_derivations = "generated_from_derivations"
+    generated_from_derivations_unspecified = "generated_from_derivations:unspecified"
+    used_by_derivations = "used_by_derivations"
+    used_by_derivations_research_log_input = "used_by_derivations:research_log_input"
+    used_by_derivations_research_log_output = "used_by_derivations:research_log_output"
+    used_by_derivations_unspecified = "used_by_derivations:unspecified"
+
+
+class AnalysisNotebookResultReadExpand(StrEnum):
+    generated_from_derivations = "generated_from_derivations"
+    generated_from_derivations_unspecified = "generated_from_derivations:unspecified"
+    used_by_derivations = "used_by_derivations"
+    used_by_derivations_research_log_input = "used_by_derivations:research_log_input"
+    used_by_derivations_research_log_output = "used_by_derivations:research_log_output"
+    used_by_derivations_unspecified = "used_by_derivations:unspecified"
+
+
+class AnalysisNotebookTemplateReadExpand(StrEnum):
+    generated_from_derivations = "generated_from_derivations"
+    generated_from_derivations_unspecified = "generated_from_derivations:unspecified"
+    used_by_derivations = "used_by_derivations"
+    used_by_derivations_research_log_input = "used_by_derivations:research_log_input"
+    used_by_derivations_research_log_output = "used_by_derivations:research_log_output"
+    used_by_derivations_unspecified = "used_by_derivations:unspecified"
+
+
 class AnalysisScale(StrEnum):
     subcellular = "subcellular"
     cellular = "cellular"
@@ -54,20 +81,26 @@ class ApiErrorCode(StrEnum):
     ENTITY_DUPLICATED = "ENTITY_DUPLICATED"
     ASSET_NOT_FOUND = "ASSET_NOT_FOUND"
     ASSET_DUPLICATED = "ASSET_DUPLICATED"
+    ASSET_DIRECTORY_FILE_DUPLICATED = "ASSET_DIRECTORY_FILE_DUPLICATED"
     ASSET_INVALID_FILE = "ASSET_INVALID_FILE"
     ASSET_MISSING_PATH = "ASSET_MISSING_PATH"
     ASSET_INVALID_PATH = "ASSET_INVALID_PATH"
     ASSET_NOT_A_DIRECTORY = "ASSET_NOT_A_DIRECTORY"
+    ASSET_NOT_APPENDABLE = "ASSET_NOT_APPENDABLE"
+    ASSET_NOT_REPLACEABLE = "ASSET_NOT_REPLACEABLE"
+    ASSET_VERSION_MISMATCH = "ASSET_VERSION_MISMATCH"
     ASSET_INVALID_SCHEMA = "ASSET_INVALID_SCHEMA"
     ASSET_INVALID_CONTENT_TYPE = "ASSET_INVALID_CONTENT_TYPE"
     ASSET_UPLOAD_INCOMPLETE = "ASSET_UPLOAD_INCOMPLETE"
     ASSET_UPLOAD_INCONSISTENT_SIZE = "ASSET_UPLOAD_INCONSISTENT_SIZE"
     ASSET_NOT_UPLOADING = "ASSET_NOT_UPLOADING"
     ASSET_VIRTUAL_LAB_ID_NOT_FOUND = "ASSET_VIRTUAL_LAB_ID_NOT_FOUND"
+    PROJECT_NOT_FOUND = "PROJECT_NOT_FOUND"
     ION_NAME_NOT_FOUND = "ION_NAME_NOT_FOUND"
     S3_CANNOT_CREATE_PRESIGNED_URL = "S3_CANNOT_CREATE_PRESIGNED_URL"
     OPENAI_API_KEY_MISSING = "OPENAI_API_KEY_MISSING"
     OPENAI_API_ERROR = "OPENAI_API_ERROR"
+    QUERY_TIMEOUT = "QUERY_TIMEOUT"
 
 
 class AssetLabel(StrEnum):
@@ -136,11 +169,40 @@ class AssetLabel(StrEnum):
     research_log_document = "research_log_document"
     research_log_files = "research_log_files"
     recording_summary = "recording_summary"
+    generic_dataset_files = "generic_dataset_files"
+    generic_dataset_readme = "generic_dataset_readme"
 
 
 class AssetStatus(StrEnum):
     created = "created"
     uploading = "uploading"
+
+
+class BrainAtlasReadExpand(StrEnum):
+    generated_from_derivations = "generated_from_derivations"
+    generated_from_derivations_unspecified = "generated_from_derivations:unspecified"
+    used_by_derivations = "used_by_derivations"
+    used_by_derivations_research_log_input = "used_by_derivations:research_log_input"
+    used_by_derivations_research_log_output = "used_by_derivations:research_log_output"
+    used_by_derivations_unspecified = "used_by_derivations:unspecified"
+
+
+class BrainAtlasRegionReadExpand(StrEnum):
+    generated_from_derivations = "generated_from_derivations"
+    generated_from_derivations_unspecified = "generated_from_derivations:unspecified"
+    used_by_derivations = "used_by_derivations"
+    used_by_derivations_research_log_input = "used_by_derivations:research_log_input"
+    used_by_derivations_research_log_output = "used_by_derivations:research_log_output"
+    used_by_derivations_unspecified = "used_by_derivations:unspecified"
+
+
+class CellCompositionReadExpand(StrEnum):
+    generated_from_derivations = "generated_from_derivations"
+    generated_from_derivations_unspecified = "generated_from_derivations:unspecified"
+    used_by_derivations = "used_by_derivations"
+    used_by_derivations_research_log_input = "used_by_derivations:research_log_input"
+    used_by_derivations_research_log_output = "used_by_derivations:research_log_output"
+    used_by_derivations_unspecified = "used_by_derivations:unspecified"
 
 
 class CellMorphologyGenerationType(StrEnum):
@@ -157,9 +219,53 @@ class CellMorphologyProtocolDesign(StrEnum):
     topological_synthesis = "topological_synthesis"
 
 
+class CellMorphologyProtocolReadExpand(StrEnum):
+    generated_from_derivations = "generated_from_derivations"
+    generated_from_derivations_unspecified = "generated_from_derivations:unspecified"
+    used_by_derivations = "used_by_derivations"
+    used_by_derivations_research_log_input = "used_by_derivations:research_log_input"
+    used_by_derivations_research_log_output = "used_by_derivations:research_log_output"
+    used_by_derivations_unspecified = "used_by_derivations:unspecified"
+
+
+class CellMorphologyReadExpand(StrEnum):
+    measurement_annotation = "measurement_annotation"
+    generated_from_derivations = "generated_from_derivations"
+    generated_from_derivations_em_dense_reconstruction_dataset_cell_morphology = (
+        "generated_from_derivations:em_dense_reconstruction_dataset_cell_morphology"
+    )
+    generated_from_derivations_unspecified = "generated_from_derivations:unspecified"
+    used_by_derivations = "used_by_derivations"
+    used_by_derivations_research_log_input = "used_by_derivations:research_log_input"
+    used_by_derivations_research_log_output = "used_by_derivations:research_log_output"
+    used_by_derivations_unspecified = "used_by_derivations:unspecified"
+
+
 class CircuitBuildCategory(StrEnum):
     computational_model = "computational_model"
     em_reconstruction = "em_reconstruction"
+
+
+class CircuitReadExpand(StrEnum):
+    generated_from_derivations = "generated_from_derivations"
+    generated_from_derivations_circuit_customization = (
+        "generated_from_derivations:circuit_customization"
+    )
+    generated_from_derivations_circuit_extraction = "generated_from_derivations:circuit_extraction"
+    generated_from_derivations_circuit_rewiring = "generated_from_derivations:circuit_rewiring"
+    generated_from_derivations_emodel_circuit = "generated_from_derivations:emodel_circuit"
+    generated_from_derivations_circuit_simplification = (
+        "generated_from_derivations:circuit_simplification"
+    )
+    generated_from_derivations_unspecified = "generated_from_derivations:unspecified"
+    used_by_derivations = "used_by_derivations"
+    used_by_derivations_circuit_customization = "used_by_derivations:circuit_customization"
+    used_by_derivations_circuit_extraction = "used_by_derivations:circuit_extraction"
+    used_by_derivations_circuit_rewiring = "used_by_derivations:circuit_rewiring"
+    used_by_derivations_circuit_simplification = "used_by_derivations:circuit_simplification"
+    used_by_derivations_research_log_input = "used_by_derivations:research_log_input"
+    used_by_derivations_research_log_output = "used_by_derivations:research_log_output"
+    used_by_derivations_unspecified = "used_by_derivations:unspecified"
 
 
 class CircuitScale(StrEnum):
@@ -215,9 +321,50 @@ class EMCellMeshGenerationMethod(StrEnum):
     marching_cubes = "marching_cubes"
 
 
+class EMCellMeshReadExpand(StrEnum):
+    measurement_annotation = "measurement_annotation"
+    generated_from_derivations = "generated_from_derivations"
+    generated_from_derivations_unspecified = "generated_from_derivations:unspecified"
+    used_by_derivations = "used_by_derivations"
+    used_by_derivations_research_log_input = "used_by_derivations:research_log_input"
+    used_by_derivations_research_log_output = "used_by_derivations:research_log_output"
+    used_by_derivations_unspecified = "used_by_derivations:unspecified"
+
+
 class EMCellMeshType(StrEnum):
     static = "static"
     dynamic = "dynamic"
+
+
+class EMDenseReconstructionDatasetReadExpand(StrEnum):
+    generated_from_derivations = "generated_from_derivations"
+    generated_from_derivations_unspecified = "generated_from_derivations:unspecified"
+    used_by_derivations = "used_by_derivations"
+    used_by_derivations_em_dense_reconstruction_dataset_cell_morphology = (
+        "used_by_derivations:em_dense_reconstruction_dataset_cell_morphology"
+    )
+    used_by_derivations_research_log_input = "used_by_derivations:research_log_input"
+    used_by_derivations_research_log_output = "used_by_derivations:research_log_output"
+    used_by_derivations_unspecified = "used_by_derivations:unspecified"
+
+
+class EModelReadExpandedExpand(StrEnum):
+    generated_from_derivations = "generated_from_derivations"
+    generated_from_derivations_unspecified = "generated_from_derivations:unspecified"
+    used_by_derivations = "used_by_derivations"
+    used_by_derivations_emodel_circuit = "used_by_derivations:emodel_circuit"
+    used_by_derivations_research_log_input = "used_by_derivations:research_log_input"
+    used_by_derivations_research_log_output = "used_by_derivations:research_log_output"
+    used_by_derivations_unspecified = "used_by_derivations:unspecified"
+
+
+class ElectricalCellRecordingReadExpand(StrEnum):
+    generated_from_derivations = "generated_from_derivations"
+    generated_from_derivations_unspecified = "generated_from_derivations:unspecified"
+    used_by_derivations = "used_by_derivations"
+    used_by_derivations_research_log_input = "used_by_derivations:research_log_input"
+    used_by_derivations_research_log_output = "used_by_derivations:research_log_output"
+    used_by_derivations_unspecified = "used_by_derivations:unspecified"
 
 
 class ElectricalRecordingOrigin(StrEnum):
@@ -225,6 +372,15 @@ class ElectricalRecordingOrigin(StrEnum):
     in_vitro = "in_vitro"
     in_silico = "in_silico"
     unknown = "unknown"
+
+
+class ElectricalRecordingStimulusReadExpand(StrEnum):
+    generated_from_derivations = "generated_from_derivations"
+    generated_from_derivations_unspecified = "generated_from_derivations:unspecified"
+    used_by_derivations = "used_by_derivations"
+    used_by_derivations_research_log_input = "used_by_derivations:research_log_input"
+    used_by_derivations_research_log_output = "used_by_derivations:research_log_output"
+    used_by_derivations_unspecified = "used_by_derivations:unspecified"
 
 
 class ElectricalRecordingStimulusShape(StrEnum):
@@ -261,39 +417,6 @@ class ElectrodeType(StrEnum):
     neuropixels_v2 = "neuropixels_v2"
     neuropixels_ultra = "neuropixels_ultra"
     custom = "custom"
-
-
-class EntityExpand(StrEnum):
-    generated_from_derivations = "generated_from_derivations"
-    used_by_derivations = "used_by_derivations"
-    generated_from_derivations_circuit_customization = (
-        "generated_from_derivations:circuit_customization"
-    )
-    generated_from_derivations_circuit_extraction = "generated_from_derivations:circuit_extraction"
-    generated_from_derivations_circuit_rewiring = "generated_from_derivations:circuit_rewiring"
-    generated_from_derivations_emodel_circuit = "generated_from_derivations:emodel_circuit"
-    generated_from_derivations_em_dense_reconstruction_dataset_cell_morphology = (
-        "generated_from_derivations:em_dense_reconstruction_dataset_cell_morphology"
-    )
-    generated_from_derivations_circuit_simplification = (
-        "generated_from_derivations:circuit_simplification"
-    )
-    generated_from_derivations_research_log_input = "generated_from_derivations:research_log_input"
-    generated_from_derivations_research_log_output = (
-        "generated_from_derivations:research_log_output"
-    )
-    generated_from_derivations_unspecified = "generated_from_derivations:unspecified"
-    used_by_derivations_circuit_customization = "used_by_derivations:circuit_customization"
-    used_by_derivations_circuit_extraction = "used_by_derivations:circuit_extraction"
-    used_by_derivations_circuit_rewiring = "used_by_derivations:circuit_rewiring"
-    used_by_derivations_emodel_circuit = "used_by_derivations:emodel_circuit"
-    used_by_derivations_em_dense_reconstruction_dataset_cell_morphology = (
-        "used_by_derivations:em_dense_reconstruction_dataset_cell_morphology"
-    )
-    used_by_derivations_circuit_simplification = "used_by_derivations:circuit_simplification"
-    used_by_derivations_research_log_input = "used_by_derivations:research_log_input"
-    used_by_derivations_research_log_output = "used_by_derivations:research_log_output"
-    used_by_derivations_unspecified = "used_by_derivations:unspecified"
 
 
 class EntityLifecycleStatus(StrEnum):
@@ -342,6 +465,8 @@ class EntityRoute(StrEnum):
     task_config = "task-config"
     research_log = "research-log"
     extracellular_recording = "extracellular-recording"
+    generic_dataset = "generic-dataset"
+    optical_physiology_recording = "optical-physiology-recording"
 
 
 class EntityType(StrEnum):
@@ -388,6 +513,8 @@ class EntityType(StrEnum):
     task_config = "task_config"
     research_log = "research_log"
     extracellular_recording = "extracellular_recording"
+    generic_dataset = "generic_dataset"
+    optical_physiology_recording = "optical_physiology_recording"
 
 
 class EntityTypeWithBrainRegion(StrEnum):
@@ -408,6 +535,7 @@ class EntityTypeWithBrainRegion(StrEnum):
     ion_channel_recording = "ion_channel_recording"
     me_type_density = "me_type_density"
     memodel = "memodel"
+    optical_physiology_recording = "optical_physiology_recording"
     scientific_artifact = "scientific_artifact"
     single_neuron_simulation = "single_neuron_simulation"
     single_neuron_synaptome = "single_neuron_synaptome"
@@ -420,49 +548,150 @@ class ExecutorType(StrEnum):
     jupyter_notebook = "jupyter_notebook"
 
 
+class ExperimentalBoutonDensityReadExpand(StrEnum):
+    generated_from_derivations = "generated_from_derivations"
+    generated_from_derivations_unspecified = "generated_from_derivations:unspecified"
+    used_by_derivations = "used_by_derivations"
+    used_by_derivations_research_log_input = "used_by_derivations:research_log_input"
+    used_by_derivations_research_log_output = "used_by_derivations:research_log_output"
+    used_by_derivations_unspecified = "used_by_derivations:unspecified"
+
+
+class ExperimentalNeuronDensityReadExpand(StrEnum):
+    generated_from_derivations = "generated_from_derivations"
+    generated_from_derivations_unspecified = "generated_from_derivations:unspecified"
+    used_by_derivations = "used_by_derivations"
+    used_by_derivations_research_log_input = "used_by_derivations:research_log_input"
+    used_by_derivations_research_log_output = "used_by_derivations:research_log_output"
+    used_by_derivations_unspecified = "used_by_derivations:unspecified"
+
+
+class ExperimentalSynapsesPerConnectionReadExpand(StrEnum):
+    generated_from_derivations = "generated_from_derivations"
+    generated_from_derivations_unspecified = "generated_from_derivations:unspecified"
+    used_by_derivations = "used_by_derivations"
+    used_by_derivations_research_log_input = "used_by_derivations:research_log_input"
+    used_by_derivations_research_log_output = "used_by_derivations:research_log_output"
+    used_by_derivations_unspecified = "used_by_derivations:unspecified"
+
+
 class ExternalSource(StrEnum):
     channelpedia = "channelpedia"
     modeldb = "modeldb"
     icgenealogy = "icgenealogy"
 
 
-class MeasurableEntity(StrEnum):
-    cell_morphology = "cell_morphology"
-    em_cell_mesh = "em_cell_mesh"
-
-
-class MeasurableEntityExpand(StrEnum):
+class ExtracellularRecordingReadExpand(StrEnum):
     generated_from_derivations = "generated_from_derivations"
-    used_by_derivations = "used_by_derivations"
-    generated_from_derivations_circuit_customization = (
-        "generated_from_derivations:circuit_customization"
-    )
-    generated_from_derivations_circuit_extraction = "generated_from_derivations:circuit_extraction"
-    generated_from_derivations_circuit_rewiring = "generated_from_derivations:circuit_rewiring"
-    generated_from_derivations_emodel_circuit = "generated_from_derivations:emodel_circuit"
-    generated_from_derivations_em_dense_reconstruction_dataset_cell_morphology = (
-        "generated_from_derivations:em_dense_reconstruction_dataset_cell_morphology"
-    )
-    generated_from_derivations_circuit_simplification = (
-        "generated_from_derivations:circuit_simplification"
-    )
-    generated_from_derivations_research_log_input = "generated_from_derivations:research_log_input"
-    generated_from_derivations_research_log_output = (
-        "generated_from_derivations:research_log_output"
-    )
     generated_from_derivations_unspecified = "generated_from_derivations:unspecified"
-    used_by_derivations_circuit_customization = "used_by_derivations:circuit_customization"
-    used_by_derivations_circuit_extraction = "used_by_derivations:circuit_extraction"
-    used_by_derivations_circuit_rewiring = "used_by_derivations:circuit_rewiring"
-    used_by_derivations_emodel_circuit = "used_by_derivations:emodel_circuit"
-    used_by_derivations_em_dense_reconstruction_dataset_cell_morphology = (
-        "used_by_derivations:em_dense_reconstruction_dataset_cell_morphology"
-    )
-    used_by_derivations_circuit_simplification = "used_by_derivations:circuit_simplification"
+    used_by_derivations = "used_by_derivations"
     used_by_derivations_research_log_input = "used_by_derivations:research_log_input"
     used_by_derivations_research_log_output = "used_by_derivations:research_log_output"
     used_by_derivations_unspecified = "used_by_derivations:unspecified"
-    measurement_annotation = "measurement_annotation"
+
+
+class GenericDatasetReadExpand(StrEnum):
+    generated_from_derivations = "generated_from_derivations"
+    generated_from_derivations_unspecified = "generated_from_derivations:unspecified"
+    used_by_derivations = "used_by_derivations"
+    used_by_derivations_research_log_input = "used_by_derivations:research_log_input"
+    used_by_derivations_research_log_output = "used_by_derivations:research_log_output"
+    used_by_derivations_unspecified = "used_by_derivations:unspecified"
+
+
+class ImagingModality(StrEnum):
+    widefield = "widefield"
+    confocal = "confocal"
+    two_photon = "two_photon"
+    three_photon = "three_photon"
+    light_sheet = "light_sheet"
+    miniscope = "miniscope"
+    fiber_photometry = "fiber_photometry"
+    other = "other"
+
+
+class IonChannelModelExpandedExpand(StrEnum):
+    generated_from_derivations = "generated_from_derivations"
+    generated_from_derivations_unspecified = "generated_from_derivations:unspecified"
+    used_by_derivations = "used_by_derivations"
+    used_by_derivations_research_log_input = "used_by_derivations:research_log_input"
+    used_by_derivations_research_log_output = "used_by_derivations:research_log_output"
+    used_by_derivations_unspecified = "used_by_derivations:unspecified"
+
+
+class IonChannelModelingCampaignReadExpand(StrEnum):
+    generated_from_derivations = "generated_from_derivations"
+    generated_from_derivations_unspecified = "generated_from_derivations:unspecified"
+    used_by_derivations = "used_by_derivations"
+    used_by_derivations_research_log_input = "used_by_derivations:research_log_input"
+    used_by_derivations_research_log_output = "used_by_derivations:research_log_output"
+    used_by_derivations_unspecified = "used_by_derivations:unspecified"
+
+
+class IonChannelModelingConfigReadExpand(StrEnum):
+    generated_from_derivations = "generated_from_derivations"
+    generated_from_derivations_unspecified = "generated_from_derivations:unspecified"
+    used_by_derivations = "used_by_derivations"
+    used_by_derivations_research_log_input = "used_by_derivations:research_log_input"
+    used_by_derivations_research_log_output = "used_by_derivations:research_log_output"
+    used_by_derivations_unspecified = "used_by_derivations:unspecified"
+
+
+class IonChannelRecordingReadExpand(StrEnum):
+    generated_from_derivations = "generated_from_derivations"
+    generated_from_derivations_unspecified = "generated_from_derivations:unspecified"
+    used_by_derivations = "used_by_derivations"
+    used_by_derivations_research_log_input = "used_by_derivations:research_log_input"
+    used_by_derivations_research_log_output = "used_by_derivations:research_log_output"
+    used_by_derivations_unspecified = "used_by_derivations:unspecified"
+
+
+class MEModelCalibrationResultReadExpand(StrEnum):
+    generated_from_derivations = "generated_from_derivations"
+    generated_from_derivations_unspecified = "generated_from_derivations:unspecified"
+    used_by_derivations = "used_by_derivations"
+    used_by_derivations_research_log_input = "used_by_derivations:research_log_input"
+    used_by_derivations_research_log_output = "used_by_derivations:research_log_output"
+    used_by_derivations_unspecified = "used_by_derivations:unspecified"
+
+
+class MEModelReadExpand(StrEnum):
+    generated_from_derivations = "generated_from_derivations"
+    generated_from_derivations_unspecified = "generated_from_derivations:unspecified"
+    used_by_derivations = "used_by_derivations"
+    used_by_derivations_research_log_input = "used_by_derivations:research_log_input"
+    used_by_derivations_research_log_output = "used_by_derivations:research_log_output"
+    used_by_derivations_unspecified = "used_by_derivations:unspecified"
+    morphology_measurement_annotation = "morphology.measurement_annotation"
+    morphology_generated_from_derivations = "morphology.generated_from_derivations"
+    morphology_generated_from_derivations_em_dense_reconstruction_dataset_cell_morphology = (
+        "morphology.generated_from_derivations:em_dense_reconstruction_dataset_cell_morphology"
+    )
+    morphology_generated_from_derivations_unspecified = (
+        "morphology.generated_from_derivations:unspecified"
+    )
+    morphology_used_by_derivations = "morphology.used_by_derivations"
+    morphology_used_by_derivations_research_log_input = (
+        "morphology.used_by_derivations:research_log_input"
+    )
+    morphology_used_by_derivations_research_log_output = (
+        "morphology.used_by_derivations:research_log_output"
+    )
+    morphology_used_by_derivations_unspecified = "morphology.used_by_derivations:unspecified"
+    emodel_generated_from_derivations = "emodel.generated_from_derivations"
+    emodel_generated_from_derivations_unspecified = "emodel.generated_from_derivations:unspecified"
+    emodel_used_by_derivations = "emodel.used_by_derivations"
+    emodel_used_by_derivations_emodel_circuit = "emodel.used_by_derivations:emodel_circuit"
+    emodel_used_by_derivations_research_log_input = "emodel.used_by_derivations:research_log_input"
+    emodel_used_by_derivations_research_log_output = (
+        "emodel.used_by_derivations:research_log_output"
+    )
+    emodel_used_by_derivations_unspecified = "emodel.used_by_derivations:unspecified"
+
+
+class MeasurableEntity(StrEnum):
+    cell_morphology = "cell_morphology"
+    em_cell_mesh = "em_cell_mesh"
 
 
 class MeasurementStatistic(StrEnum):
@@ -498,6 +727,22 @@ class ModifiedMorphologyMethodType(StrEnum):
     ratified = "ratified"
 
 
+class OpticalPhysiologyRecordingReadExpand(StrEnum):
+    generated_from_derivations = "generated_from_derivations"
+    generated_from_derivations_unspecified = "generated_from_derivations:unspecified"
+    used_by_derivations = "used_by_derivations"
+    used_by_derivations_research_log_input = "used_by_derivations:research_log_input"
+    used_by_derivations_research_log_output = "used_by_derivations:research_log_output"
+    used_by_derivations_unspecified = "used_by_derivations:unspecified"
+
+
+class OpticalRecordingOrigin(StrEnum):
+    in_vivo = "in_vivo"
+    in_vitro = "in_vitro"
+    in_silico = "in_silico"
+    unknown = "unknown"
+
+
 class PublicationType(StrEnum):
     entity_source = "entity_source"
     component_source = "component_source"
@@ -511,10 +756,104 @@ class RepairPipelineType(StrEnum):
     repaired = "repaired"
 
 
+class ResearchLogReadExpand(StrEnum):
+    generated_from_derivations = "generated_from_derivations"
+    generated_from_derivations_research_log_input = "generated_from_derivations:research_log_input"
+    generated_from_derivations_research_log_output = (
+        "generated_from_derivations:research_log_output"
+    )
+    generated_from_derivations_unspecified = "generated_from_derivations:unspecified"
+    used_by_derivations = "used_by_derivations"
+    used_by_derivations_research_log_input = "used_by_derivations:research_log_input"
+    used_by_derivations_research_log_output = "used_by_derivations:research_log_output"
+    used_by_derivations_unspecified = "used_by_derivations:unspecified"
+
+
 class Sex(StrEnum):
     male = "male"
     female = "female"
     unknown = "unknown"
+
+
+class SimulatableExtracellularRecordingArrayReadExpand(StrEnum):
+    generated_from_derivations = "generated_from_derivations"
+    generated_from_derivations_unspecified = "generated_from_derivations:unspecified"
+    used_by_derivations = "used_by_derivations"
+    used_by_derivations_research_log_input = "used_by_derivations:research_log_input"
+    used_by_derivations_research_log_output = "used_by_derivations:research_log_output"
+    used_by_derivations_unspecified = "used_by_derivations:unspecified"
+
+
+class SimulationCampaignReadExpand(StrEnum):
+    generated_from_derivations = "generated_from_derivations"
+    generated_from_derivations_unspecified = "generated_from_derivations:unspecified"
+    used_by_derivations = "used_by_derivations"
+    used_by_derivations_research_log_input = "used_by_derivations:research_log_input"
+    used_by_derivations_research_log_output = "used_by_derivations:research_log_output"
+    used_by_derivations_unspecified = "used_by_derivations:unspecified"
+
+
+class SimulationReadExpand(StrEnum):
+    generated_from_derivations = "generated_from_derivations"
+    generated_from_derivations_unspecified = "generated_from_derivations:unspecified"
+    used_by_derivations = "used_by_derivations"
+    used_by_derivations_research_log_input = "used_by_derivations:research_log_input"
+    used_by_derivations_research_log_output = "used_by_derivations:research_log_output"
+    used_by_derivations_unspecified = "used_by_derivations:unspecified"
+
+
+class SimulationResultReadExpand(StrEnum):
+    generated_from_derivations = "generated_from_derivations"
+    generated_from_derivations_unspecified = "generated_from_derivations:unspecified"
+    used_by_derivations = "used_by_derivations"
+    used_by_derivations_research_log_input = "used_by_derivations:research_log_input"
+    used_by_derivations_research_log_output = "used_by_derivations:research_log_output"
+    used_by_derivations_unspecified = "used_by_derivations:unspecified"
+
+
+class SingleNeuronSimulationReadExpand(StrEnum):
+    generated_from_derivations = "generated_from_derivations"
+    generated_from_derivations_unspecified = "generated_from_derivations:unspecified"
+    used_by_derivations = "used_by_derivations"
+    used_by_derivations_research_log_input = "used_by_derivations:research_log_input"
+    used_by_derivations_research_log_output = "used_by_derivations:research_log_output"
+    used_by_derivations_unspecified = "used_by_derivations:unspecified"
+
+
+class SingleNeuronSynaptomeReadExpand(StrEnum):
+    generated_from_derivations = "generated_from_derivations"
+    generated_from_derivations_unspecified = "generated_from_derivations:unspecified"
+    used_by_derivations = "used_by_derivations"
+    used_by_derivations_research_log_input = "used_by_derivations:research_log_input"
+    used_by_derivations_research_log_output = "used_by_derivations:research_log_output"
+    used_by_derivations_unspecified = "used_by_derivations:unspecified"
+
+
+class SingleNeuronSynaptomeSimulationReadExpand(StrEnum):
+    generated_from_derivations = "generated_from_derivations"
+    generated_from_derivations_unspecified = "generated_from_derivations:unspecified"
+    used_by_derivations = "used_by_derivations"
+    used_by_derivations_research_log_input = "used_by_derivations:research_log_input"
+    used_by_derivations_research_log_output = "used_by_derivations:research_log_output"
+    used_by_derivations_unspecified = "used_by_derivations:unspecified"
+
+
+class SkeletonizationCampaignReadExpand(StrEnum):
+    generated_from_derivations = "generated_from_derivations"
+    generated_from_derivations_unspecified = "generated_from_derivations:unspecified"
+    used_by_derivations = "used_by_derivations"
+    used_by_derivations_research_log_input = "used_by_derivations:research_log_input"
+    used_by_derivations_research_log_output = "used_by_derivations:research_log_output"
+    used_by_derivations_unspecified = "used_by_derivations:unspecified"
+
+
+class SkeletonizationConfigReadExpand(StrEnum):
+    generated_from_derivations = "generated_from_derivations"
+    generated_from_derivations_unspecified = "generated_from_derivations:unspecified"
+    used_by_derivations = "used_by_derivations"
+    used_by_derivations_research_log_input = "used_by_derivations:research_log_input"
+    used_by_derivations_research_log_output = "used_by_derivations:research_log_output"
+    used_by_derivations_unspecified = "used_by_derivations:unspecified"
 
 
 class SlicingDirectionType(StrEnum):
@@ -547,6 +886,15 @@ class StructuralDomain(StrEnum):
     soma = "soma"
     neuron_morphology = "neuron_morphology"
     not_applicable = "not_applicable"
+
+
+class SubjectReadExpand(StrEnum):
+    generated_from_derivations = "generated_from_derivations"
+    generated_from_derivations_unspecified = "generated_from_derivations:unspecified"
+    used_by_derivations = "used_by_derivations"
+    used_by_derivations_research_log_input = "used_by_derivations:research_log_input"
+    used_by_derivations_research_log_output = "used_by_derivations:research_log_output"
+    used_by_derivations_unspecified = "used_by_derivations:unspecified"
 
 
 class TargetSimulator(StrEnum):
@@ -604,6 +952,16 @@ class TaskActivityType(StrEnum):
     circuit_single_build__execution = "circuit_single_build__execution"
     memodel_build__config_generation = "memodel_build__config_generation"
     memodel_build__execution = "memodel_build__execution"
+    em_cell_mesh_conversion__execution = "em_cell_mesh_conversion__execution"
+
+
+class TaskConfigReadExpand(StrEnum):
+    generated_from_derivations = "generated_from_derivations"
+    generated_from_derivations_unspecified = "generated_from_derivations:unspecified"
+    used_by_derivations = "used_by_derivations"
+    used_by_derivations_research_log_input = "used_by_derivations:research_log_input"
+    used_by_derivations_research_log_output = "used_by_derivations:research_log_output"
+    used_by_derivations_unspecified = "used_by_derivations:unspecified"
 
 
 class TaskConfigType(StrEnum):
@@ -651,6 +1009,16 @@ class TaskConfigType(StrEnum):
     circuit_single_build__config = "circuit_single_build__config"
     memodel_build__campaign = "memodel_build__campaign"
     memodel_build__config = "memodel_build__config"
+    em_cell_mesh_conversion__config = "em_cell_mesh_conversion__config"
+
+
+class TaskResultReadExpand(StrEnum):
+    generated_from_derivations = "generated_from_derivations"
+    generated_from_derivations_unspecified = "generated_from_derivations:unspecified"
+    used_by_derivations = "used_by_derivations"
+    used_by_derivations_research_log_input = "used_by_derivations:research_log_input"
+    used_by_derivations_research_log_output = "used_by_derivations:research_log_output"
+    used_by_derivations_unspecified = "used_by_derivations:unspecified"
 
 
 class TaskResultType(StrEnum):
@@ -672,6 +1040,15 @@ class TaskResultType(StrEnum):
     circuit_synaptic_physiology_assignment__result = (
         "circuit_synaptic_physiology_assignment__result"
     )
+
+
+class ValidationResultReadExpand(StrEnum):
+    generated_from_derivations = "generated_from_derivations"
+    generated_from_derivations_unspecified = "generated_from_derivations:unspecified"
+    used_by_derivations = "used_by_derivations"
+    used_by_derivations_research_log_input = "used_by_derivations:research_log_input"
+    used_by_derivations_research_log_output = "used_by_derivations:research_log_output"
+    used_by_derivations_unspecified = "used_by_derivations:unspecified"
 
 
 class ValidationStatus(StrEnum):

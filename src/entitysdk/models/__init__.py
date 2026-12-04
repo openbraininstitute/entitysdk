@@ -37,6 +37,7 @@ from entitysdk.models.entity import Entity
 from entitysdk.models.etype import ETypeClass
 from entitysdk.models.external_url import ExternalUrl
 from entitysdk.models.extracellular_recording import ExtracellularRecording
+from entitysdk.models.generic_dataset import GenericDataset
 from entitysdk.models.ion_channel import IonChannel
 from entitysdk.models.ion_channel_model import IonChannelModel, NeuronBlock, UseIon
 from entitysdk.models.ion_channel_modeling_campaign import IonChannelModelingCampaign
@@ -52,6 +53,7 @@ from entitysdk.models.measurement_label import MeasurementLabel
 from entitysdk.models.memodel import MEModel
 from entitysdk.models.memodelcalibrationresult import MEModelCalibrationResult
 from entitysdk.models.mtype import MTypeClass
+from entitysdk.models.optical_physiology_recording import OpticalPhysiologyRecording
 from entitysdk.models.publication import Publication
 from entitysdk.models.research_log import ResearchLog
 from entitysdk.models.scientific_artifact_external_url_link import ScientificArtifactExternalUrlLink
@@ -114,6 +116,7 @@ __all__ = [
     "ExperimentalSynapsesPerConnection",
     "ExternalUrl",
     "ExtracellularRecording",
+    "GenericDataset",
     "IonChannel",
     "IonChannelModel",
     "IonChannelModelingCampaign",
@@ -129,6 +132,7 @@ __all__ = [
     "MTypeClass",
     "MTypeClassification",
     "NeuronBlock",
+    "OpticalPhysiologyRecording",
     "Organization",
     "Person",
     "Publication",

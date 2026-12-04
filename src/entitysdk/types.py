@@ -35,10 +35,12 @@ from entitysdk._server_schemas import EntityRoute as EntityRoute
 from entitysdk._server_schemas import EntityType as EntityType
 from entitysdk._server_schemas import ExecutorType as ExecutorType
 from entitysdk._server_schemas import ExternalSource as ExternalSource
+from entitysdk._server_schemas import ImagingModality as ImagingModality
 from entitysdk._server_schemas import MeasurableEntity as MeasurableEntity
 from entitysdk._server_schemas import MeasurementStatistic as MeasurementStatistic
 from entitysdk._server_schemas import MeasurementUnit as MeasurementUnit
 from entitysdk._server_schemas import ModifiedMorphologyMethodType as ModifiedMorphologyMethodType
+from entitysdk._server_schemas import OpticalRecordingOrigin as OpticalRecordingOrigin
 from entitysdk._server_schemas import PublicationType as PublicationType
 from entitysdk._server_schemas import RepairPipelineType as RepairPipelineType
 from entitysdk._server_schemas import Sex as Sex
@@ -83,6 +85,14 @@ class FetchContentStrategy(StrEnum):
     local_only = "local_only"
     local_or_download = "local_or_download"
     download_only = "download_only"
+
+
+class OpenFileStrategy(StrEnum):
+    """File opening strategy."""
+
+    local_only = "local_only"
+    local_or_remote = "local_or_remote"
+    remote_only = "remote_only"
 
 
 class MorphologyFormat(StrEnum):

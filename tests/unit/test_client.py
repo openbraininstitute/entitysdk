@@ -1,9 +1,11 @@
 import io
+import json
 import re
 import uuid
 from pathlib import Path
 from unittest.mock import patch
 
+import httpx
 import pytest
 from pydantic import ValidationError
 
@@ -11,6 +13,7 @@ from entitysdk.client import Client
 from entitysdk.common import ProjectContext
 from entitysdk.config import settings
 from entitysdk.exception import EntitySDKError
+from entitysdk.http_file import HttpFile
 from entitysdk.models import Asset, Circuit, MTypeClass
 from entitysdk.models.asset import DetailedFile, DetailedFileList
 from entitysdk.models.core import Identifiable
@@ -23,10 +26,11 @@ from entitysdk.types import (
     DeploymentEnvironment,
     DerivationType,
     FetchFileStrategy,
+    OpenFileStrategy,
     StorageType,
 )
-from entitysdk.utils.http import ReadTimeout
-from tests.unit.util import PROJECT_ID, VIRTUAL_LAB_ID
+from entitysdk.utils.http import ReadTimeout, RequestError
+from tests.unit.util import MOCK_UUID, PROJECT_ID, VIRTUAL_LAB_ID
 
 
 def test_client_api_url():
@@ -96,8 +100,8 @@ def test_client_search(client, httpx_mock):
         method="GET",
         json={
             "data": [
-                {"id": str(id1), "name": "foo", "description": "bar", "type": "circuit"},
-                {"id": str(id2), "name": "foo", "description": "bar", "type": "circuit"},
+                {"id": str(id1), "type": "circuit"},
+                {"id": str(id2), "type": "circuit"},
             ],
             "pagination": {"page": 1, "page_size": 10, "total_items": 2},
         },
@@ -149,15 +153,12 @@ def test_client_update(mocked_route, client, httpx_mock):
     assert res.name == new_name
 
 
-def _mock_entity_response(entity_id, assets=None, named=True):
+def _mock_entity_response(entity_id, assets=None):
     data = {
         "id": str(entity_id),
+        "type": "cell_morphology",
+        "authorized_project_id": str(MOCK_UUID),
     }
-    if named:
-        data = data | {
-            "name": "my-entity",
-            "description": "my-entity",
-        }
     if assets:
         data["assets"] = assets
 
@@ -574,8 +575,6 @@ def test_client_admin_get(
         match_headers=request_headers_no_context,
         json={
             "id": str(entity_id),
-            "name": "foo",
-            "description": "bar",
             "type": "circuit",
             "assets": [
                 _mock_asset_response(asset_id=asset_id1),
@@ -864,8 +863,6 @@ def test_client_download_assets__entity(
 
     entity = Entity(
         id=entity_id,
-        name="foo",
-        description="bar",
         assets=[
             Asset(
                 id=asset_id,
@@ -911,7 +908,11 @@ def test_upload_directory_by_paths(
     api_url,
     project_context,
     request_headers,
+    monkeypatch,
 ):
+    # avoid real exponential backoff sleeps (~31s) when retrying failed part uploads
+    monkeypatch.setattr("entitysdk.multipart_upload.BACKOFF_BASE", 0)
+
     def _mock_file_asset_payload(relative_path, urls):
         return {
             "id": str(uuid.uuid4()),
@@ -1449,6 +1450,44 @@ def test_client_delete_entity(mock_route, clients, httpx_mock, api_url, request_
     clients.wout_context.delete_entity(entity_id=entity_id, entity_type=Entity, admin=True)
 
 
+@pytest.mark.parametrize("client_fixture", ["client", "client_no_context"])
+def test_client_admin_register_entity(client_fixture, request, httpx_mock, api_url, auth_token):
+    client = request.getfixturevalue(client_fixture)
+    entity_id = uuid.uuid4()
+    project_id = uuid.uuid4()
+
+    sent: list[httpx.Request] = []
+
+    def callback(request: httpx.Request) -> httpx.Response:
+        sent.append(request)
+        return httpx.Response(
+            200, json={"id": str(entity_id), "authorized_project_id": str(project_id)}
+        )
+
+    httpx_mock.add_callback(callback, method="POST", url=f"{api_url}/admin/entity")
+
+    registered = client.register_entity(
+        entity=Entity(authorized_project_id=project_id),
+        admin=True,
+    )
+
+    assert registered.id == entity_id
+    assert registered.authorized_project_id == project_id
+
+    assert len(sent) == 1
+    headers = sent[0].headers
+    assert headers["Authorization"] == f"Bearer {auth_token}"
+    # the admin routes ignore the project headers, and the project is taken from the body
+    assert "project-id" not in headers
+    assert "virtual-lab-id" not in headers
+    assert json.loads(sent[0].content)["authorized_project_id"] == str(project_id)
+
+
+def test_client_register_entity_without_context__raises(client_no_context):
+    with pytest.raises(EntitySDKError, match="A project context is mandatory for this operation."):
+        client_no_context.register_entity(entity=Entity())
+
+
 @patch("entitysdk.route.get_route_name")
 def test_client_admin_get_entity_derivations(
     mock_route, client, httpx_mock, api_url, request_headers_no_context
@@ -1550,3 +1589,270 @@ def test_client_admin_upload_directory(
         _, kwargs = mock_upload.call_args
         assert kwargs["admin"] is True
         assert kwargs["project_context"] is None
+
+
+def test_client_get_download_url(client, httpx_mock, api_url, request_headers):
+    entity_id = uuid.uuid4()
+    asset_id = uuid.uuid4()
+    storage_url = "https://storage.example/file.bin?X-Amz-Signature=secret"
+    httpx_mock.add_response(
+        method="GET",
+        url=f"{api_url}/entity/{entity_id}/assets/{asset_id}/download?asset_path=dir%2Ffile.bin",
+        match_headers=request_headers,
+        status_code=307,
+        headers={"location": storage_url},
+    )
+
+    url = client.get_download_url(
+        entity_id=entity_id,
+        entity_type=Entity,
+        asset_id=asset_id,
+        asset_path="dir/file.bin",
+    )
+    assert url == storage_url
+
+
+def test_client_get_download_url_without_asset_path(client, httpx_mock, api_url, request_headers):
+    entity_id = uuid.uuid4()
+    asset_id = uuid.uuid4()
+    storage_url = "https://storage.example/single.bin"
+    httpx_mock.add_response(
+        method="GET",
+        url=f"{api_url}/entity/{entity_id}/assets/{asset_id}/download",
+        match_headers=request_headers,
+        status_code=307,
+        headers={"location": storage_url},
+    )
+
+    url = client.get_download_url(
+        entity_id=entity_id,
+        entity_type=Entity,
+        asset_id=asset_id,
+    )
+    assert url == storage_url
+
+
+def test_client_get_download_url_requires_redirect(client, httpx_mock, api_url, request_headers):
+    entity_id = uuid.uuid4()
+    asset_id = uuid.uuid4()
+    httpx_mock.add_response(
+        method="GET",
+        url=f"{api_url}/entity/{entity_id}/assets/{asset_id}/download",
+        match_headers=request_headers,
+        status_code=200,
+        content=b"not a redirect",
+    )
+
+    with pytest.raises(EntitySDKError, match="Expected a redirect"):
+        client.get_download_url(
+            entity_id=entity_id,
+            entity_type=Entity,
+            asset_id=asset_id,
+        )
+
+
+def test_client_get_download_url_request_error(client, httpx_mock, api_url, request_headers):
+    entity_id = uuid.uuid4()
+    asset_id = uuid.uuid4()
+    httpx_mock.add_exception(RequestError("connection failed"))
+
+    with pytest.raises(EntitySDKError, match="Request error: connection failed"):
+        client.get_download_url(
+            entity_id=entity_id,
+            entity_type=Entity,
+            asset_id=asset_id,
+        )
+
+
+def test_client_open_remote_file(client, httpx_mock, api_url, request_headers):
+    entity_id = uuid.uuid4()
+    asset_id = uuid.uuid4()
+    blob = b"abcdefghij"
+    get_url = "https://storage.example/file.bin?X-Amz-Signature=get"
+    head_url = "https://storage.example/file.bin?X-Amz-Signature=head"
+    download = f"{api_url}/entity/{entity_id}/assets/{asset_id}/download"
+    httpx_mock.add_response(
+        method="HEAD",
+        url=download,
+        match_headers=request_headers,
+        status_code=307,
+        headers={"location": head_url},
+    )
+    httpx_mock.add_response(
+        method="HEAD",
+        url=head_url,
+        status_code=200,
+        headers={"content-length": str(len(blob))},
+    )
+    httpx_mock.add_response(
+        method="GET",
+        url=download,
+        match_headers=request_headers,
+        status_code=307,
+        headers={"location": get_url},
+    )
+    httpx_mock.add_response(
+        method="GET",
+        url=get_url,
+        status_code=206,
+        content=blob,
+        match_headers={"Range": "bytes=0-9"},
+    )
+
+    remote = client.open_remote_file(
+        entity_id=entity_id,
+        entity_type=Entity,
+        asset_id=asset_id,
+        block_size=4,
+    )
+    with remote:
+        assert remote.size == len(blob)
+        assert remote._block_size == 4
+        assert remote.read() == blob
+        assert "storage.example" not in repr(remote)
+
+
+def test_client_open_remote_file_requires_content_length(
+    client, httpx_mock, api_url, request_headers
+):
+    entity_id = uuid.uuid4()
+    asset_id = uuid.uuid4()
+    head_url = "https://storage.example/file.bin?X-Amz-Signature=head"
+    httpx_mock.add_response(
+        method="HEAD",
+        url=f"{api_url}/entity/{entity_id}/assets/{asset_id}/download",
+        match_headers=request_headers,
+        status_code=307,
+        headers={"location": head_url},
+    )
+    httpx_mock.add_response(method="HEAD", url=head_url, status_code=200)
+
+    with pytest.raises(EntitySDKError, match="Expected Content-Length"):
+        client.open_remote_file(
+            entity_id=entity_id,
+            entity_type=Entity,
+            asset_id=asset_id,
+        )
+
+
+def test_client_open_remote_file_storage_head_request_error(
+    client, httpx_mock, api_url, request_headers
+):
+    entity_id = uuid.uuid4()
+    asset_id = uuid.uuid4()
+    head_url = "https://storage.example/file.bin?X-Amz-Signature=head"
+    httpx_mock.add_response(
+        method="HEAD",
+        url=f"{api_url}/entity/{entity_id}/assets/{asset_id}/download",
+        match_headers=request_headers,
+        status_code=307,
+        headers={"location": head_url},
+    )
+    httpx_mock.add_exception(RequestError("storage unreachable"), url=head_url, method="HEAD")
+
+    with pytest.raises(EntitySDKError, match="Request error: storage unreachable"):
+        client.open_remote_file(
+            entity_id=entity_id,
+            entity_type=Entity,
+            asset_id=asset_id,
+        )
+
+
+@pytest.mark.parametrize(
+    "strategy", [OpenFileStrategy.local_or_remote, OpenFileStrategy.remote_only]
+)
+def test_client_open_file__remote(client, httpx_mock, api_url, request_headers, strategy):
+    entity_id = uuid.uuid4()
+    asset_id = uuid.uuid4()
+    blob = b"abcdefghij"
+    get_url = "https://storage.example/file.bin?X-Amz-Signature=get"
+    head_url = "https://storage.example/file.bin?X-Amz-Signature=head"
+    download = f"{api_url}/entity/{entity_id}/assets/{asset_id}/download"
+    httpx_mock.add_response(
+        method="HEAD",
+        url=download,
+        match_headers=request_headers,
+        status_code=307,
+        headers={"location": head_url},
+    )
+    httpx_mock.add_response(
+        method="HEAD", url=head_url, status_code=200, headers={"content-length": str(len(blob))}
+    )
+    httpx_mock.add_response(
+        method="GET",
+        url=download,
+        match_headers=request_headers,
+        status_code=307,
+        headers={"location": get_url},
+    )
+    httpx_mock.add_response(
+        method="GET",
+        url=get_url,
+        status_code=206,
+        content=blob,
+        match_headers={"Range": "bytes=0-9"},
+    )
+
+    with client.open_file(
+        entity_id=entity_id, entity_type=Entity, asset_id=asset_id, strategy=strategy
+    ) as f:
+        assert type(f) is io.BufferedReader
+        assert isinstance(f.raw, HttpFile)
+        assert f.read() == blob
+
+
+def test_client_open_remote_file__with_size_skips_head(
+    client, httpx_mock, api_url, request_headers
+):
+    entity_id = uuid.uuid4()
+    asset_id = uuid.uuid4()
+    blob = b"abcdefghij"
+    get_url = "https://storage.example/file.bin?X-Amz-Signature=get"
+    download = f"{api_url}/entity/{entity_id}/assets/{asset_id}/download"
+    httpx_mock.add_response(
+        method="GET",
+        url=download,
+        match_headers=request_headers,
+        status_code=307,
+        headers={"location": get_url},
+    )
+    httpx_mock.add_response(
+        method="GET",
+        url=get_url,
+        status_code=206,
+        content=blob,
+        match_headers={"Range": "bytes=0-9"},
+    )
+
+    with client.open_remote_file(
+        entity_id=entity_id, entity_type=Entity, asset_id=asset_id, size=len(blob)
+    ) as remote:
+        assert remote.size == len(blob)
+        assert remote.read() == blob
+
+
+def test_client_open_remote_file__refreshes_an_expired_url(
+    client, httpx_mock, api_url, request_headers
+):
+    entity_id = uuid.uuid4()
+    asset_id = uuid.uuid4()
+    blob = b"abcdefghij"
+    old_url = "https://storage.example/file.bin?X-Amz-Signature=old"
+    new_url = "https://storage.example/file.bin?X-Amz-Signature=new"
+    download = f"{api_url}/entity/{entity_id}/assets/{asset_id}/download"
+    locations = iter([old_url, new_url])
+    httpx_mock.add_callback(
+        lambda _: httpx.Response(307, headers={"location": next(locations)}),
+        method="GET",
+        url=download,
+        match_headers=request_headers,
+        is_reusable=True,
+    )
+    httpx_mock.add_response(method="GET", url=old_url, status_code=403)
+    httpx_mock.add_response(method="GET", url=new_url, status_code=206, content=blob)
+
+    with client.open_remote_file(
+        entity_id=entity_id, entity_type=Entity, asset_id=asset_id, size=len(blob)
+    ) as remote:
+        assert remote.read(4) == blob[:4]
+        assert remote.requests == 2
