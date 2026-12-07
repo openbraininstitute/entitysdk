@@ -30,6 +30,7 @@ from entitysdk.models.types import (
 )
 from entitysdk.result import IteratorResult
 from entitysdk.schemas.asset import (
+    DirectoryAddFilesTransferConfig,
     DownloadedAssetFile,
     MultipartDirectoryUploadTransferConfig,
     MultipartUploadTransferConfig,
@@ -481,6 +482,114 @@ class Client:
         )
 
     @validate_call
+    def replace_file(
+        self,
+        *,
+        entity_id: ID,
+        entity_type: type[Entity],
+        asset_id: ID,
+        file_path: os.PathLike,
+        file_content_type: ContentType,
+        expected_sha256: str,
+    ) -> Asset:
+        """Replace the content of a file asset.
+
+        The asset id, path, and label stay the same. ``expected_sha256`` is the digest of the
+        content last read. The backend writes the new bytes only when that digest is still
+        current. The content type must be the asset's content type. An empty file clears the
+        content.
+
+        The call uses the admin route. The caller must be a service admin, and the asset's
+        label must allow replacing that content type. A file larger than
+        ``settings.asset_post_max_size`` bytes is refused before it is sent.
+
+        Args:
+            entity_id: Resource id of the entity.
+            entity_type: Type of the entity.
+            asset_id: Id of the file asset to replace.
+            file_path: Path to the local file to upload.
+            file_content_type: MIME content type of the asset.
+            expected_sha256: SHA-256 hex digest of the content last read.
+
+        Returns:
+            The asset with its new size and sha256 digest.
+
+        Raises:
+            AssetVersionMismatchError: If the content changed since ``expected_sha256`` was
+                read. Its ``current_sha256`` is the digest now stored. It is a subclass of
+                ``EntitySDKError``, so catch it first.
+            EntitySDKError: If the input is invalid or the request fails.
+            FileNotFoundError: If ``file_path`` doesn't exist. Nothing was sent.
+            IsADirectoryError: If ``file_path`` is a directory. Nothing was sent.
+        """
+        return core.replace_asset_file(
+            api_url=self.api_url,
+            entity_id=entity_id,
+            entity_type=entity_type,
+            asset_id=asset_id,
+            asset_path=Path(file_path),
+            content_type=file_content_type,
+            expected_sha256=expected_sha256,
+            http_client=self._http_client,
+            token_manager=self._token_manager,
+        )
+
+    def replace_content(
+        self,
+        *,
+        entity_id: ID,
+        entity_type: type[Entity],
+        asset_id: ID,
+        file_content: BytesOrStream,
+        file_name: str,
+        file_content_type: ContentType,
+        expected_sha256: str,
+    ) -> Asset:
+        """Replace the content of a file asset from bytes or a stream.
+
+        The asset id, path, and label stay the same. ``expected_sha256`` is the digest of the
+        content last read. The backend writes the new bytes only when that digest is still
+        current. The content type must be the asset's content type. An empty body clears the
+        content.
+
+        The call uses the admin route. The caller must be a service admin, and the asset's
+        label must allow replacing that content type. Bytes or a seekable stream larger than
+        ``settings.asset_post_max_size`` bytes are refused before they are sent. The size of a
+        non-seekable stream can't be checked locally: it is sent in full, and entitycore refuses
+        it with HTTP 422 when it is too large.
+
+        Args:
+            entity_id: Resource id of the entity.
+            entity_type: Type of the entity.
+            asset_id: Id of the file asset to replace.
+            file_content: File-like object or bytes containing the new content.
+            file_name: File name reported to the backend. The stored path does not change.
+            file_content_type: MIME content type of the asset.
+            expected_sha256: SHA-256 hex digest of the content last read.
+
+        Returns:
+            The asset with its new size and sha256 digest.
+
+        Raises:
+            AssetVersionMismatchError: If the content changed since ``expected_sha256`` was
+                read. Its ``current_sha256`` is the digest now stored. It is a subclass of
+                ``EntitySDKError``, so catch it first.
+            EntitySDKError: If the input is invalid or the request fails.
+        """
+        return core.replace_asset_content(
+            api_url=self.api_url,
+            entity_id=entity_id,
+            entity_type=entity_type,
+            asset_id=asset_id,
+            asset_content=file_content,
+            file_name=file_name,
+            content_type=file_content_type,
+            expected_sha256=expected_sha256,
+            http_client=self._http_client,
+            token_manager=self._token_manager,
+        )
+
+    @validate_call
     def upload_directory(
         self,
         *,
@@ -528,6 +637,68 @@ class Client:
             token_manager=self._token_manager,
             transfer_config=transfer_config,
             admin=admin,
+        )
+
+    @validate_call
+    def add_directory_files(
+        self,
+        *,
+        entity_id: ID,
+        entity_type: type[Entity],
+        asset_id: ID,
+        paths: dict[str | os.PathLike, os.PathLike],
+        project_context: ProjectContext | None = None,
+        transfer_config: DirectoryAddFilesTransferConfig | None = None,
+    ) -> Asset:
+        """Add files to an existing directory asset.
+
+        ``paths`` maps each path inside the directory to a local file. Paths are normalized, so
+        ``"figs/"`` and ``"figs"`` name the same file and can't both be given. A path that
+        already exists in the directory is refused. The directory label must allow new files,
+        and the entity must be private.
+
+        Unlike ``upload_directory``, this doesn't use multipart uploads: entitycore has no
+        multipart endpoint for adding files, so each file is one PUT to storage. That's why
+        each file must be at most ``entitysdk.config.S3_SINGLE_PUT_MAX_SIZE`` bytes (5 GiB),
+        and why a failed transfer restarts from the beginning of the file.
+
+        Files are sent in batches of at most ``transfer_config.max_concurrency`` files, and at
+        most ``settings.directory_add_files_max``.
+
+        When something fails, ``DirectoryAddFilesError`` lists the ``stored``, ``failed`` and
+        ``not_attempted`` paths. Files of earlier batches stay stored. To finish, call this again
+        with the failed and not attempted paths only.
+
+        Args:
+            entity_id: Resource id of the entity.
+            entity_type: Type of the entity.
+            asset_id: Id of the directory asset.
+            paths: Mapping of paths relative to the directory to local file paths.
+            project_context: Optional project context.
+            transfer_config: Optional upload configuration. If not specified, uses the defaults
+                from ``DirectoryAddFilesTransferConfig``.
+
+        Returns:
+            The directory asset.
+
+        Raises:
+            DirectoryAddFilesError: If a request or an upload fails. It is a subclass of
+                ``EntitySDKError``, so catch it first.
+            EntitySDKError: If the input is invalid. Nothing was sent.
+            FileNotFoundError: If a local file doesn't exist. Nothing was sent.
+            IsADirectoryError: If a local path is not a file. Nothing was sent.
+        """
+        context = self._optional_user_context(override_context=project_context, admin=False)
+        return core.add_directory_files(
+            api_url=self.api_url,
+            entity_id=entity_id,
+            entity_type=entity_type,
+            asset_id=asset_id,
+            paths=dict(paths),
+            project_context=context,
+            http_client=self._http_client,
+            token_manager=self._token_manager,
+            transfer_config=transfer_config or DirectoryAddFilesTransferConfig(),
         )
 
     @validate_call

@@ -1,6 +1,8 @@
+import hashlib
 import io
 import json
 import re
+import threading
 import uuid
 from pathlib import Path
 from unittest.mock import patch
@@ -12,13 +14,20 @@ from pydantic import ValidationError
 from entitysdk.client import Client
 from entitysdk.common import ProjectContext
 from entitysdk.config import settings
-from entitysdk.exception import EntitySDKError
+from entitysdk.exception import (
+    AssetVersionMismatchError,
+    DirectoryAddFilesError,
+    EntitySDKError,
+)
 from entitysdk.http_file import HttpFile
-from entitysdk.models import Asset, Circuit, MTypeClass
+from entitysdk.models import Asset, Circuit, MTypeClass, ResearchLog
 from entitysdk.models.asset import DetailedFile, DetailedFileList
 from entitysdk.models.core import Identifiable
 from entitysdk.models.entity import Entity
-from entitysdk.schemas.asset import MultipartDirectoryUploadTransferConfig
+from entitysdk.schemas.asset import (
+    DirectoryAddFilesTransferConfig,
+    MultipartDirectoryUploadTransferConfig,
+)
 from entitysdk.types import (
     AssetLabel,
     AssetStatus,
@@ -1856,3 +1865,330 @@ def test_client_open_remote_file__refreshes_an_expired_url(
     ) as remote:
         assert remote.read(4) == blob[:4]
         assert remote.requests == 2
+
+
+# ---------------------------------------------------------------- replace_file / replace_content
+
+REPLACE_DIGEST = "ab" * 32
+
+
+def _replaced_asset_json(asset_id, content: bytes):
+    return {
+        "id": str(asset_id),
+        "path": "log.md",
+        "full_path": "internal/log.md",
+        "is_directory": False,
+        "content_type": "text/markdown",
+        "size": len(content),
+        "status": "created",
+        "meta": {},
+        "sha256_digest": hashlib.sha256(content).hexdigest(),
+        "label": "research_log_document",
+        "storage_type": "aws_s3_internal",
+    }
+
+
+@pytest.mark.parametrize("as_str", [True, False])
+def test_replace_file(tmp_path, client, httpx_mock, api_url, request_headers_no_context, as_str):
+    entity_id, asset_id = uuid.uuid4(), uuid.uuid4()
+    path = tmp_path / "log.md"
+    path.write_bytes(b"# new")
+    httpx_mock.add_response(
+        method="PUT",
+        url=f"{api_url}/admin/research-log/{entity_id}/assets/{asset_id}",
+        match_headers=request_headers_no_context | {"If-Match": f'"{REPLACE_DIGEST}"'},
+        match_files={"file": ("log.md", b"# new", "text/markdown")},
+        json=_replaced_asset_json(asset_id, b"# new"),
+    )
+    result = client.replace_file(
+        entity_id=entity_id,
+        entity_type=ResearchLog,
+        asset_id=asset_id,
+        file_path=str(path) if as_str else path,
+        file_content_type=ContentType.text_markdown,
+        expected_sha256=REPLACE_DIGEST,
+    )
+    assert result.sha256_digest == hashlib.sha256(b"# new").hexdigest()
+    assert result.size == 5
+
+
+@pytest.mark.parametrize(
+    "content",
+    [b"# new", io.BytesIO(b"# new")],
+    ids=["bytes", "stream"],
+)
+def test_replace_content(client, httpx_mock, api_url, request_headers_no_context, content):
+    entity_id, asset_id = uuid.uuid4(), uuid.uuid4()
+    httpx_mock.add_response(
+        method="PUT",
+        url=f"{api_url}/admin/research-log/{entity_id}/assets/{asset_id}",
+        match_headers=request_headers_no_context | {"If-Match": f'"{REPLACE_DIGEST}"'},
+        match_files={"file": ("upload.md", b"# new", "text/markdown")},
+        json=_replaced_asset_json(asset_id, b"# new"),
+    )
+    result = client.replace_content(
+        entity_id=entity_id,
+        entity_type=ResearchLog,
+        asset_id=asset_id,
+        file_content=content,
+        file_name="upload.md",
+        file_content_type=ContentType.text_markdown,
+        expected_sha256=REPLACE_DIGEST,
+    )
+    assert result.id == asset_id
+
+
+@pytest.mark.parametrize("method", ["replace_file", "replace_content"])
+def test_replace_raises_a_version_mismatch(tmp_path, client, httpx_mock, method):
+    current = "cd" * 32
+    httpx_mock.add_response(
+        method="PUT",
+        url=re.compile(r".*/admin/research-log/.*"),
+        status_code=412,
+        json={"error_code": "ASSET_VERSION_MISMATCH", "details": {"sha256_digest": current}},
+    )
+    path = tmp_path / "log.md"
+    path.write_bytes(b"x")
+    common = {
+        "entity_id": uuid.uuid4(),
+        "entity_type": ResearchLog,
+        "asset_id": uuid.uuid4(),
+        "file_content_type": ContentType.text_markdown,
+        "expected_sha256": REPLACE_DIGEST,
+    }
+    extra = (
+        {"file_path": path}
+        if method == "replace_file"
+        else {"file_content": b"x", "file_name": "log.md"}
+    )
+    with pytest.raises(AssetVersionMismatchError) as exc:
+        getattr(client, method)(**common, **extra)
+    assert exc.value.current_sha256 == current
+
+
+# ---------------------------------------------------------------- add_directory_files
+
+
+class _AddFilesServer:
+    """Fake add endpoint and storage for one directory asset."""
+
+    def __init__(self, httpx_mock, api_url):
+        self.entity_id = uuid.uuid4()
+        self.asset_id = uuid.uuid4()
+        self.batches: list[list[str]] = []
+        self.headers: list[httpx.Headers] = []
+        self.stored: dict[str, bytes] = {}
+        self._lock = threading.Lock()
+        httpx_mock.add_callback(
+            self._post,
+            method="POST",
+            url=f"{api_url}/research-log/{self.entity_id}/assets/{self.asset_id}/directory/add",
+        )
+        httpx_mock.add_callback(self._put, method="PUT", url=re.compile(r"http://s3\.test/.*"))
+
+    def _post(self, request):
+        files = json.loads(request.content)["files"]
+        self.batches.append([f["path"] for f in files])
+        self.headers.append(request.headers)
+        return httpx.Response(
+            200,
+            json={
+                "asset": {
+                    "id": str(self.asset_id),
+                    "path": "files",
+                    "full_path": "internal/files",
+                    "is_directory": True,
+                    "content_type": "application/vnd.directory",
+                    "size": -1,
+                    "status": "created",
+                    "meta": {},
+                    "sha256_digest": None,
+                    "label": "research_log_files",
+                    "storage_type": "aws_s3_internal",
+                },
+                "files": {f["path"]: f"http://s3.test/{f['path']}" for f in files},
+                "headers": {f["path"]: {"Content-Length": str(f["size"])} for f in files},
+            },
+        )
+
+    def _put(self, request):
+        with self._lock:
+            self.stored[request.url.path.removeprefix("/")] = request.read()
+        return httpx.Response(200)
+
+    def add(self, client, paths, **kwargs):
+        return client.add_directory_files(
+            entity_id=self.entity_id,
+            entity_type=ResearchLog,
+            asset_id=self.asset_id,
+            paths=paths,
+            **kwargs,
+        )
+
+
+@pytest.fixture
+def add_files_server(httpx_mock, api_url):
+    return _AddFilesServer(httpx_mock, api_url)
+
+
+def _local_files(tmp_path, count):
+    files = []
+    for index in range(count):
+        local = tmp_path / f"local{index}.bin"
+        local.write_bytes(f"data {index}".encode())
+        files.append(local)
+    return files
+
+
+def test_add_directory_files_accepts_str_and_path_keys_and_values(
+    tmp_path, client, add_files_server, request_headers
+):
+    one, two, three = _local_files(tmp_path, 3)
+    asset = add_files_server.add(
+        client, {"a.txt": one, Path("plots/b.txt"): str(two), "plots//c.txt/": three}
+    )
+    assert asset.id == add_files_server.asset_id
+    assert add_files_server.batches == [["a.txt", "plots/b.txt", "plots/c.txt"]]
+    assert add_files_server.stored == {
+        "a.txt": b"data 0",
+        "plots/b.txt": b"data 1",
+        "plots/c.txt": b"data 2",
+    }
+    [headers] = add_files_server.headers
+    for key, value in request_headers.items():
+        assert headers[key] == value
+
+
+@pytest.mark.parametrize(
+    ("first", "second"),
+    [("figs", "figs/"), ("a/b", "a/./b"), ("a/b", "a//b"), ("a.txt", Path("a.txt"))],
+)
+def test_add_directory_files_refuses_keys_that_name_the_same_file(
+    tmp_path, client, add_files_server, first, second
+):
+    one, two = _local_files(tmp_path, 2)
+    with pytest.raises(EntitySDKError, match="These paths name the same file"):
+        add_files_server.add(client, {first: one, second: two})
+    assert add_files_server.batches == []
+
+
+def test_add_directory_files_default_transfer_config(tmp_path, client, add_files_server):
+    locals_ = _local_files(tmp_path, 11)
+    add_files_server.add(client, {f"f{i:02d}": local for i, local in enumerate(locals_)})
+    assert [len(batch) for batch in add_files_server.batches] == [10, 1]
+
+
+@pytest.mark.parametrize(
+    "transfer_config",
+    [DirectoryAddFilesTransferConfig(max_concurrency=3), {"max_concurrency": 3}],
+    ids=["model", "dict"],
+)
+def test_add_directory_files_transfer_config(tmp_path, client, add_files_server, transfer_config):
+    locals_ = _local_files(tmp_path, 7)
+    add_files_server.add(
+        client,
+        {f"f{i}": local for i, local in enumerate(locals_)},
+        transfer_config=transfer_config,
+    )
+    assert [len(batch) for batch in add_files_server.batches] == [3, 3, 1]
+    assert len(add_files_server.stored) == 7
+
+
+@pytest.mark.parametrize("max_concurrency", [0, -2])
+def test_add_directory_files_refuses_a_concurrency_below_one(
+    tmp_path, client, add_files_server, max_concurrency
+):
+    [local] = _local_files(tmp_path, 1)
+    with pytest.raises(ValidationError):
+        add_files_server.add(
+            client, {"a": local}, transfer_config={"max_concurrency": max_concurrency}
+        )
+    assert add_files_server.batches == []
+
+
+def test_add_directory_files_refuses_a_non_path_key(tmp_path, client, add_files_server):
+    [local] = _local_files(tmp_path, 1)
+    with pytest.raises(ValidationError):
+        add_files_server.add(client, {1: local})
+
+
+def test_add_directory_files_uses_the_given_project_context(
+    tmp_path, client_no_context, add_files_server, auth_token
+):
+    [local] = _local_files(tmp_path, 1)
+    other = ProjectContext(project_id=uuid.uuid4(), virtual_lab_id=uuid.uuid4())
+    add_files_server.add(client_no_context, {"a": local}, project_context=other)
+    [headers] = add_files_server.headers
+    assert headers["project-id"] == str(other.project_id)
+    assert headers["virtual-lab-id"] == str(other.virtual_lab_id)
+    assert headers["authorization"] == f"Bearer {auth_token}"
+
+
+def test_add_directory_files_without_a_project_context(
+    tmp_path, client_no_context, add_files_server
+):
+    [local] = _local_files(tmp_path, 1)
+    add_files_server.add(client_no_context, {"a": local})
+    [headers] = add_files_server.headers
+    assert "project-id" not in headers
+
+
+def test_add_directory_files_raises_directory_add_files_error(
+    tmp_path, client, httpx_mock, api_url
+):
+    entity_id, asset_id = uuid.uuid4(), uuid.uuid4()
+    httpx_mock.add_response(
+        method="POST",
+        url=f"{api_url}/research-log/{entity_id}/assets/{asset_id}/directory/add",
+        status_code=409,
+        json={"error_code": "ASSET_DIRECTORY_FILE_DUPLICATED", "details": {"existing": ["a"]}},
+    )
+    [local] = _local_files(tmp_path, 1)
+    with pytest.raises(DirectoryAddFilesError) as exc:
+        client.add_directory_files(
+            entity_id=entity_id,
+            entity_type=ResearchLog,
+            asset_id=asset_id,
+            paths={"a": local},
+        )
+    assert exc.value.stored == []
+    assert list(exc.value.failed) == ["a"]
+    assert exc.value.not_attempted == []
+    assert "ASSET_DIRECTORY_FILE_DUPLICATED" in str(exc.value)
+
+
+@pytest.mark.parametrize(
+    ("make_local", "error"),
+    [
+        (lambda tmp_path: tmp_path / "missing.bin", FileNotFoundError),
+        (lambda tmp_path: tmp_path, IsADirectoryError),
+    ],
+)
+def test_add_directory_files_raises_for_a_bad_local_path(
+    tmp_path, client, add_files_server, make_local, error
+):
+    with pytest.raises(error):
+        add_files_server.add(client, {"a.txt": make_local(tmp_path)})
+    assert add_files_server.batches == []
+
+
+@pytest.mark.parametrize(
+    ("make_path", "error"),
+    [
+        (lambda tmp_path: tmp_path / "missing.md", FileNotFoundError),
+        (lambda tmp_path: tmp_path, IsADirectoryError),
+    ],
+)
+def test_replace_file_raises_for_a_bad_local_path(tmp_path, client, httpx_mock, make_path, error):
+    sent = []
+    httpx_mock.add_callback(lambda request: sent.append(request), url=re.compile(r".*"))
+    with pytest.raises(error):
+        client.replace_file(
+            entity_id=uuid.uuid4(),
+            entity_type=ResearchLog,
+            asset_id=uuid.uuid4(),
+            file_path=make_path(tmp_path),
+            file_content_type=ContentType.text_markdown,
+            expected_sha256=REPLACE_DIGEST,
+        )
+    assert sent == []

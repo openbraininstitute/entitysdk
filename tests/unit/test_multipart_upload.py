@@ -6,6 +6,7 @@ import pytest
 
 from entitysdk import ProjectContext, models
 from entitysdk import multipart_upload as test_module
+from entitysdk.config import S3_SINGLE_PUT_MAX_SIZE
 from entitysdk.exception import EntitySDKError
 from entitysdk.models.asset import LocalAssetMetadata
 from entitysdk.schemas.asset import (
@@ -468,3 +469,7 @@ def test_directory_upload_request_duplicate_filenames():
             ],
             label=ASSET_LABEL,
         )
+
+
+def test_max_part_size_is_the_single_put_limit():
+    assert test_module.S3_MAX_PART_SIZE == S3_SINGLE_PUT_MAX_SIZE == 5 * 1024**3

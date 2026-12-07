@@ -1,5 +1,10 @@
+import io
+import re
 from pathlib import Path
 
+import pytest
+
+from entitysdk.exception import EntitySDKError
 from entitysdk.utils import io as test_module
 
 
@@ -80,3 +85,85 @@ def test_iter_bytes_chunk_offset__offset_plus_size_exceeds_eof(tmp_path):
     content = b"".join(chunks)
 
     assert content == file_content[7:10]
+
+
+def test_content_size_for_bytes_and_seekable_streams():
+    assert test_module.content_size(b"abc") == 3
+    stream = io.BytesIO(b"hello")
+    stream.read(2)
+    assert test_module.content_size(stream) == 5
+    assert stream.tell() == 2
+
+
+def test_content_size_returns_none_for_a_non_seekable_stream():
+    class NonSeekable(io.BufferedIOBase):
+        def seekable(self):
+            return False
+
+        def readable(self):
+            return True
+
+        def read(self, size=-1):
+            return b""
+
+    assert test_module.content_size(NonSeekable()) is None
+
+
+def test_quoted_sha256_if_match_normalizes_and_rejects():
+    digest = "ab" * 32
+    assert test_module.quoted_sha256_if_match(f'"{digest.upper()}"') == f'"{digest}"'
+    with pytest.raises(EntitySDKError, match="SHA-256"):
+        test_module.quoted_sha256_if_match("abc")
+
+
+DIGEST = "ab" * 32
+
+
+@pytest.mark.parametrize(
+    "given",
+    [
+        DIGEST,
+        DIGEST.upper(),
+        f'"{DIGEST}"',
+        f'"{DIGEST.upper()}"',
+        f"  {DIGEST}\n",
+        f' "{DIGEST}" ',
+    ],
+)
+def test_quoted_sha256_if_match_accepts(given):
+    assert test_module.quoted_sha256_if_match(given) == f'"{DIGEST}"'
+
+
+@pytest.mark.parametrize(
+    "given",
+    [
+        "",
+        '""',
+        DIGEST[:-1],
+        DIGEST + "a",
+        "zz" * 32,
+        f'"{DIGEST}',
+        f'{DIGEST}"',
+        f'W/"{DIGEST}"',
+        f"{DIGEST}, {DIGEST}",
+        f"'{DIGEST}'",
+        "*",
+    ],
+)
+def test_quoted_sha256_if_match_rejects(given):
+    with pytest.raises(EntitySDKError, match="64 hexadecimal characters"):
+        test_module.quoted_sha256_if_match(given)
+
+
+def test_content_size_of_an_object_without_seekable():
+    class Plain:
+        def read(self):
+            return b""
+
+    assert test_module.content_size(Plain()) is None
+
+
+def test_sha256_hex_pattern_matches_only_a_full_digest():
+    assert re.search(test_module.SHA256_HEX_PATTERN, DIGEST)
+    assert not re.search(test_module.SHA256_HEX_PATTERN, f"x{DIGEST}")
+    assert not re.search(test_module.SHA256_HEX_PATTERN, DIGEST[:-1])

@@ -8,6 +8,7 @@ from pydantic import Field, model_validator
 from entitysdk.models.asset import Asset, AssetWithUploadMeta
 from entitysdk.schemas.base import Schema
 from entitysdk.types import AssetLabel, ContentType
+from entitysdk.utils.io import SHA256_HEX_PATTERN
 
 
 class DownloadedAssetFile(Schema):
@@ -36,6 +37,21 @@ class MultipartUploadTransferConfig(Schema):
     preferred_part_count: Annotated[
         int, Field(description="Preferred number of parts for the upload.")
     ] = 100
+
+
+class DirectoryAddFilesTransferConfig(Schema):
+    """Configuration for adding files to an existing directory asset."""
+
+    max_concurrency: Annotated[
+        int,
+        Field(
+            ge=1,
+            description=(
+                "Maximum number of files uploaded at the same time, which is also the number of "
+                "upload links requested at once."
+            ),
+        ),
+    ] = 10
 
 
 class MultipartDirectoryUploadTransferConfig(Schema):
@@ -117,3 +133,43 @@ class MultipartDirectoryUploadResponse(Schema):
 
     asset: Asset
     files: list[AssetWithUploadMeta]
+
+
+class DirectoryAddFile(Schema):
+    """One file to add to an existing directory asset."""
+
+    path: Annotated[
+        str,
+        Field(description="Normalized POSIX path of the file, relative to the directory."),
+    ]
+    size: Annotated[
+        int,
+        Field(
+            description="Exact size in bytes. Storage refuses an upload of any other size.",
+            ge=0,
+        ),
+    ]
+    sha256_digest: Annotated[
+        str,
+        Field(
+            description="SHA-256 of the content. Storage refuses an upload with other bytes.",
+            pattern=SHA256_HEX_PATTERN,
+        ),
+    ]
+
+
+class DirectoryAddFilesRequest(Schema):
+    """Request body for adding files to an existing directory asset."""
+
+    files: Annotated[
+        list[DirectoryAddFile],
+        Field(min_length=1),
+    ]
+
+
+class DirectoryAddFilesResponse(Schema):
+    """Presigned upload links for files added to a directory asset."""
+
+    asset: Asset
+    files: dict[Path, str]
+    headers: dict[Path, dict[str, str]]

@@ -3,6 +3,7 @@
 from pathlib import Path
 from typing import Any
 
+from entitysdk.config import settings
 from entitysdk.exception import EntitySDKError
 from entitysdk.models.asset import Asset
 
@@ -45,3 +46,16 @@ def resolve_asset_path(asset: Asset, directory_file: Path | None = None) -> Path
         raise EntitySDKError("Cannot pass `asset_path` to non-directories")
 
     return file_path
+
+
+def ensure_asset_post_size(size: int) -> None:
+    """Refuse a replace larger than ``settings.asset_post_max_size``.
+
+    Raises:
+        EntitySDKError: If ``size`` is over the limit.
+    """
+    if size > settings.asset_post_max_size:
+        raise EntitySDKError(
+            f"File is {size} bytes. "
+            f"A replaced file must be at most {settings.asset_post_max_size} bytes."
+        )

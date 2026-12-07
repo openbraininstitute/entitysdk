@@ -7,6 +7,7 @@ from pathlib import Path
 
 from entitysdk import serdes
 from entitysdk.common import ProjectContext
+from entitysdk.config import S3_SINGLE_PUT_MAX_SIZE
 from entitysdk.exception import EntitySDKError
 from entitysdk.models.asset import Asset, AssetWithUploadMeta, LocalAssetMetadata
 from entitysdk.models.entity import Entity
@@ -64,7 +65,7 @@ RETRIABLE_EXCEPTIONS = (
 STREAM_DATA_BUFFER_SIZE = 256 * 1024
 
 S3_DEFAULT_PART_SIZE = 64 * 1024 * 1024  # 64 MiB
-S3_MAX_PART_SIZE = 5 * 1024 * 1024 * 1024  # 5 GiB
+S3_MAX_PART_SIZE = S3_SINGLE_PUT_MAX_SIZE  # one part is one PUT
 S3_MAX_PARTS = 10_000
 
 

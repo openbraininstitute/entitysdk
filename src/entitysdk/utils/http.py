@@ -44,28 +44,29 @@ def make_db_api_request(
     data: dict | None = None,
     parameters: dict | None = None,
     files: dict | None = None,
+    headers: dict[str, str] | None = None,
     project_context: ProjectContext | None = None,
     token_manager: TokenManager,
     http_client: HTTPClient,
 ) -> httpx2.Response:
     """Make a request to entitycore api."""
     token = token_manager.get_token()
-    headers = {"Authorization": f"Bearer {token}"}
+    request_headers = {**(headers or {}), "Authorization": f"Bearer {token}"}
 
     if project_context:
-        headers["project-id"] = str(project_context.project_id)
+        request_headers["project-id"] = str(project_context.project_id)
 
         # entitycore can deduce the vlab id from the project id
         # therefore it is not mandatory
         if vlab_id := project_context.virtual_lab_id:
-            headers["virtual-lab-id"] = str(vlab_id)
+            request_headers["virtual-lab-id"] = str(vlab_id)
 
     try:
         response = execute_with_retry(
             lambda: http_client.request(
                 method=method,
                 url=url,
-                headers=headers,
+                headers=request_headers,
                 json=json,
                 files=files,
                 data=data,
