@@ -9,6 +9,13 @@ from typing import Literal, TypeVar
 from entitysdk import serdes
 from entitysdk.common import ProjectContext
 from entitysdk.config import settings
+from entitysdk.directory_files import (
+    LocalFile,
+    directory_add_files_error,
+    pair_presigned_uploads,
+    prepare_directory_add_files,
+    upload_presigned_files,
+)
 from entitysdk.exception import AssetVersionMismatchError, EntitySDKError
 from entitysdk.models.asset import (
     Asset,
@@ -22,13 +29,6 @@ from entitysdk.multipart_upload import (
     calculate_part_count,
     multipart_upload_asset_directory,
     multipart_upload_asset_file,
-)
-from entitysdk.presigned_upload import (
-    LocalFile,
-    directory_add_files_error,
-    pair_presigned_uploads,
-    prepare_directory_add_files,
-    upload_presigned_files,
 )
 from entitysdk.result import IteratorResult
 from entitysdk.route import (
@@ -503,7 +503,12 @@ def replace_asset_file(
     token_manager: TokenManager,
     http_client: HTTPClient,
 ) -> Asset:
-    """Replace a file asset from a local path. Its id, path, and label stay the same."""
+    """Replace a file asset from a local path. Its id, path, and label stay the same.
+
+    Raises:
+        FileNotFoundError: If ``asset_path`` doesn't exist. Nothing was sent.
+        IsADirectoryError: If ``asset_path`` is a directory. Nothing was sent.
+    """
     with asset_path.open("rb") as file_content:
         return replace_asset_content(
             api_url=api_url,
@@ -598,14 +603,17 @@ def add_directory_files(
 ) -> Asset:
     """Add files to an existing directory asset and upload their bytes.
 
-    Each request asks for at most ``transfer_config.max_concurrency`` upload links, and at most
-    ``settings.directory_add_files_max``, so every link is used as soon as it is signed. A
-    batch is requested only after the previous one is stored.
+    The upload links expire a few minutes after signing, and storage checks the expiry when an
+    upload starts. So each request asks for at most ``transfer_config.max_concurrency`` links,
+    and at most ``settings.directory_add_files_max``: every link of a batch starts as soon as it
+    is signed. A batch is requested only after the previous one is uploaded.
 
     Raises:
-        EntitySDKError: If the input is invalid. Nothing was sent.
         DirectoryAddFilesError: If a request or an upload fails. It lists the stored, failed and
-            not attempted paths.
+            not attempted paths. It is a subclass of ``EntitySDKError``, so catch it first.
+        EntitySDKError: If the input is invalid. Nothing was sent.
+        FileNotFoundError: If a local file doesn't exist. Nothing was sent.
+        IsADirectoryError: If a local path is not a file. Nothing was sent.
     """
     if not paths:
         raise EntitySDKError("At least one file is required.")

@@ -1093,3 +1093,61 @@ def test_directory_add_files_transfer_config_requires_a_positive_concurrency(max
 
 def test_directory_add_files_transfer_config_defaults_to_ten():
     assert DirectoryAddFilesTransferConfig().max_concurrency == 10
+
+
+class _Abort(BaseException):
+    """An error that is not an ``Exception``, like ``KeyboardInterrupt``."""
+
+
+@pytest.mark.parametrize("max_concurrency", [1, 2])
+def test_add_directory_files_raises_errors_that_are_not_exceptions(
+    tmp_path, make_storage, api_url, token_from_value_manager, monkeypatch, max_concurrency
+):
+    storage = make_storage()
+
+    def _put(upload, _http_client):
+        if upload.file.path == "f1.txt":
+            raise _Abort
+
+    monkeypatch.setattr("entitysdk.directory_files._put_presigned_file", _put)
+    with pytest.raises(_Abort):
+        _add(
+            storage,
+            api_url,
+            token_from_value_manager,
+            _write_files(tmp_path, 4),
+            max_concurrency=max_concurrency,
+        )
+    # Nothing after the interrupted batch is requested.
+    assert len(storage.batches) == (2 if max_concurrency == 1 else 1)
+
+
+@pytest.mark.parametrize(
+    ("make_local", "error"),
+    [
+        (lambda tmp_path: tmp_path / "missing.bin", FileNotFoundError),
+        (lambda tmp_path: tmp_path, IsADirectoryError),
+    ],
+)
+def test_add_directory_files_raises_for_a_bad_local_path_before_sending(
+    tmp_path, api_url, token_from_value_manager, make_storage, forbid_requests, make_local, error
+):
+    with pytest.raises(error):
+        _add(make_storage(), api_url, token_from_value_manager, {"a.txt": make_local(tmp_path)})
+
+
+def test_replace_asset_file_raises_for_a_directory(
+    tmp_path, api_url, token_from_value_manager, forbid_requests
+):
+    with HTTPClient() as http_client, pytest.raises(IsADirectoryError):
+        test_module.replace_asset_file(
+            api_url=api_url,
+            entity_id=uuid4(),
+            entity_type=models.ResearchLog,
+            asset_id=uuid4(),
+            asset_path=tmp_path,
+            content_type="text/markdown",
+            expected_sha256=REPLACE_DIGEST,
+            token_manager=token_from_value_manager,
+            http_client=http_client,
+        )

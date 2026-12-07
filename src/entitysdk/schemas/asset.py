@@ -47,8 +47,8 @@ class DirectoryAddFilesTransferConfig(Schema):
         Field(
             ge=1,
             description=(
-                "Maximum number of files uploaded at the same time. Each request asks for at most "
-                "this many upload links, so every link is used as soon as it is signed."
+                "Maximum number of files uploaded at the same time, which is also the number of "
+                "upload links requested at once."
             ),
         ),
     ] = 10

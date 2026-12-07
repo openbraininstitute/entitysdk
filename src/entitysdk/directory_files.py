@@ -1,13 +1,7 @@
-"""Upload of files added to an existing directory asset, through presigned PUT URLs.
+"""Add local files to an existing directory asset.
 
-entitycore has no multipart endpoint for adding files to a directory, so each file is sent with
-one PUT. One PUT can't exceed ``S3_SINGLE_PUT_MAX_SIZE``, and a failed transfer restarts from
-the beginning of the file.
-
-The backend signs each URL with the file's size, SHA-256 and ``If-None-Match: *``. Storage then
-accepts only those exact bytes, and only while the name is free. The URLs expire a few minutes
-after signing, and storage checks the expiry when an upload starts, so the caller should ask
-only for the links it can start right away.
+Hash the files, pair them with the presigned PUT URLs that entitycore returns, and upload each
+file with one PUT using the signed headers.
 """
 
 import logging
@@ -162,20 +156,24 @@ def upload_presigned_files(
     Returns:
         The error of each failed upload, by path relative to the directory. Empty when all the
         files are stored.
+
+    Raises:
+        BaseException: An error that is not an ``Exception``, such as ``KeyboardInterrupt``, is
+            raised again instead of being reported as a failed upload.
     """
     if max_concurrency > 1 and len(uploads) > 1:
         with ThreadPoolExecutor(max_workers=min(max_concurrency, len(uploads))) as pool:
             futures = {
-                upload.file.path: pool.submit(_put_presigned_file, upload, http_client)
-                for upload in uploads
+                upload.file.path: pool.submit(_try_put, upload, http_client) for upload in uploads
             }
-        outcomes = {path: future.exception() for path, future in futures.items()}
+        outcomes = {path: future.result() for path, future in futures.items()}
     else:
         outcomes = {upload.file.path: _try_put(upload, http_client) for upload in uploads}
-    return {path: error for path, error in outcomes.items() if isinstance(error, Exception)}
+    return {path: error for path, error in outcomes.items() if error is not None}
 
 
 def _try_put(upload: PresignedUpload, http_client: HTTPClient) -> Exception | None:
+    """Upload one file, and return its error instead of raising it."""
     try:
         _put_presigned_file(upload, http_client)
     except Exception as exc:  # noqa: BLE001  reported with the other files' outcomes

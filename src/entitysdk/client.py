@@ -516,8 +516,11 @@ class Client:
 
         Raises:
             AssetVersionMismatchError: If the content changed since ``expected_sha256`` was
-                read. Its ``current_sha256`` is the digest now stored.
+                read. Its ``current_sha256`` is the digest now stored. It is a subclass of
+                ``EntitySDKError``, so catch it first.
             EntitySDKError: If the input is invalid or the request fails.
+            FileNotFoundError: If ``file_path`` doesn't exist. Nothing was sent.
+            IsADirectoryError: If ``file_path`` is a directory. Nothing was sent.
         """
         return core.replace_asset_file(
             api_url=self.api_url,
@@ -569,7 +572,8 @@ class Client:
 
         Raises:
             AssetVersionMismatchError: If the content changed since ``expected_sha256`` was
-                read. Its ``current_sha256`` is the digest now stored.
+                read. Its ``current_sha256`` is the digest now stored. It is a subclass of
+                ``EntitySDKError``, so catch it first.
             EntitySDKError: If the input is invalid or the request fails.
         """
         return core.replace_asset_content(
@@ -658,9 +662,8 @@ class Client:
         each file must be at most ``entitysdk.config.S3_SINGLE_PUT_MAX_SIZE`` bytes (5 GiB),
         and why a failed transfer restarts from the beginning of the file.
 
-        The backend signs one short-lived upload link per file. Each request asks for at most
-        ``transfer_config.max_concurrency`` links, and at most
-        ``settings.directory_add_files_max``, so every link is used as soon as it is signed.
+        Files are sent in batches of at most ``transfer_config.max_concurrency`` files, and at
+        most ``settings.directory_add_files_max``.
 
         When something fails, ``DirectoryAddFilesError`` lists the ``stored``, ``failed`` and
         ``not_attempted`` paths. Files of earlier batches stay stored. To finish, call this again
@@ -679,8 +682,11 @@ class Client:
             The directory asset.
 
         Raises:
+            DirectoryAddFilesError: If a request or an upload fails. It is a subclass of
+                ``EntitySDKError``, so catch it first.
             EntitySDKError: If the input is invalid. Nothing was sent.
-            DirectoryAddFilesError: If a request or an upload fails.
+            FileNotFoundError: If a local file doesn't exist. Nothing was sent.
+            IsADirectoryError: If a local path is not a file. Nothing was sent.
         """
         context = self._optional_user_context(override_context=project_context, admin=False)
         return core.add_directory_files(

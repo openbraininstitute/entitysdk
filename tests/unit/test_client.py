@@ -2155,3 +2155,40 @@ def test_add_directory_files_raises_directory_add_files_error(
     assert list(exc.value.failed) == ["a"]
     assert exc.value.not_attempted == []
     assert "ASSET_DIRECTORY_FILE_DUPLICATED" in str(exc.value)
+
+
+@pytest.mark.parametrize(
+    ("make_local", "error"),
+    [
+        (lambda tmp_path: tmp_path / "missing.bin", FileNotFoundError),
+        (lambda tmp_path: tmp_path, IsADirectoryError),
+    ],
+)
+def test_add_directory_files_raises_for_a_bad_local_path(
+    tmp_path, client, add_files_server, make_local, error
+):
+    with pytest.raises(error):
+        add_files_server.add(client, {"a.txt": make_local(tmp_path)})
+    assert add_files_server.batches == []
+
+
+@pytest.mark.parametrize(
+    ("make_path", "error"),
+    [
+        (lambda tmp_path: tmp_path / "missing.md", FileNotFoundError),
+        (lambda tmp_path: tmp_path, IsADirectoryError),
+    ],
+)
+def test_replace_file_raises_for_a_bad_local_path(tmp_path, client, httpx_mock, make_path, error):
+    sent = []
+    httpx_mock.add_callback(lambda request: sent.append(request), url=re.compile(r".*"))
+    with pytest.raises(error):
+        client.replace_file(
+            entity_id=uuid.uuid4(),
+            entity_type=ResearchLog,
+            asset_id=uuid.uuid4(),
+            file_path=make_path(tmp_path),
+            file_content_type=ContentType.text_markdown,
+            expected_sha256=REPLACE_DIGEST,
+        )
+    assert sent == []

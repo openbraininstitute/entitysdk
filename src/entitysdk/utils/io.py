@@ -35,7 +35,7 @@ def calculate_sha256_digest(path: Path) -> str:
 
 
 def content_size(content: BytesOrStream) -> int | None:
-    """Return the size of bytes or a seekable stream."""
+    """Return the total size of bytes or a seekable stream, or ``None`` for a non-seekable one."""
     if isinstance(content, bytes):
         return len(content)
     seekable = getattr(content, "seekable", None)
@@ -48,7 +48,13 @@ def content_size(content: BytesOrStream) -> int | None:
 
 
 def quoted_sha256_if_match(expected_sha256: str) -> str:
-    """Return one SHA-256 digest as a quoted ``If-Match`` value."""
+    """Return one SHA-256 digest as a quoted, lowercase ``If-Match`` value.
+
+    The digest may be quoted, uppercase, or padded with whitespace.
+
+    Raises:
+        EntitySDKError: If the value is not one 64-character hexadecimal digest.
+    """
     digest = expected_sha256.strip()
     if len(digest) == 66 and digest.startswith('"') and digest.endswith('"'):
         digest = digest[1:-1]

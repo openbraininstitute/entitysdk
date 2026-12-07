@@ -6,11 +6,11 @@ from pathlib import Path
 import httpx
 import pytest
 
-from entitysdk import presigned_upload as test_module
+from entitysdk import directory_files as test_module
 from entitysdk.config import S3_SINGLE_PUT_MAX_SIZE
+from entitysdk.directory_files import LocalFile, PresignedUpload
 from entitysdk.exception import DirectoryAddFilesError, EntitySDKError
 from entitysdk.models.asset import Asset
-from entitysdk.presigned_upload import LocalFile, PresignedUpload
 from entitysdk.schemas.asset import DirectoryAddFile, DirectoryAddFilesResponse
 from entitysdk.types import AssetLabel, ContentType
 from entitysdk.utils.http import (
@@ -592,3 +592,63 @@ def test_directory_add_files_error_shows_a_shared_error_once():
         "  c: HTTP 400\n"
         "Call add_directory_files again with the failed and not attempted files only."
     )
+
+
+class _Abort(BaseException):
+    """An error that is not an ``Exception``, like ``KeyboardInterrupt`` or ``gevent.Timeout``."""
+
+
+@pytest.mark.parametrize("max_concurrency", [1, 3])
+def test_upload_presigned_files_raises_errors_that_are_not_exceptions(
+    tmp_path, http_client, monkeypatch, max_concurrency
+):
+    uploads = [_upload(tmp_path, f"f{i}.txt") for i in range(3)]
+    tried: list[str] = []
+    lock = threading.Lock()
+
+    def _put(upload, _http_client):
+        with lock:
+            tried.append(upload.file.path)
+        if upload.file.path == "f0.txt":
+            raise _Abort
+
+    monkeypatch.setattr(test_module, "_put_presigned_file", _put)
+    with pytest.raises(_Abort):
+        test_module.upload_presigned_files(
+            uploads, http_client=http_client, max_concurrency=max_concurrency
+        )
+    assert "f0.txt" in tried
+
+
+def test_upload_presigned_files_finishes_the_other_uploads_before_raising(
+    tmp_path, http_client, monkeypatch
+):
+    # In a thread pool the other uploads of the batch still run to the end, then the error
+    # that is not an Exception is raised again instead of the file being reported as stored.
+    uploads = [_upload(tmp_path, f"f{i}.txt") for i in range(3)]
+    finished: list[str] = []
+    lock = threading.Lock()
+
+    def _put(upload, _http_client):
+        if upload.file.path == "f1.txt":
+            raise _Abort
+        with lock:
+            finished.append(upload.file.path)
+
+    monkeypatch.setattr(test_module, "_put_presigned_file", _put)
+    with pytest.raises(_Abort):
+        test_module.upload_presigned_files(uploads, http_client=http_client, max_concurrency=3)
+    assert sorted(finished) == ["f0.txt", "f2.txt"]
+
+
+def test_try_put_returns_an_exception_and_none_on_success(tmp_path, http_client, monkeypatch):
+    upload = _upload(tmp_path, "a.txt")
+    error = EntitySDKError("boom")
+
+    def _fail(_upload, _http_client):
+        raise error
+
+    monkeypatch.setattr(test_module, "_put_presigned_file", _fail)
+    assert test_module._try_put(upload, http_client) is error
+    monkeypatch.setattr(test_module, "_put_presigned_file", lambda _upload, _http_client: None)
+    assert test_module._try_put(upload, http_client) is None
