@@ -127,7 +127,7 @@ class IonChannelModel(NameDescriptionMixin, ScientificArtifact):
         Field(description="The temperature at which the mechanism has been built to work on."),
     ]
     is_stochastic: Annotated[
-        bool,
+        bool | None,
         Field(
             description="Whether the mechanism has stochastic behavior.",
         ),

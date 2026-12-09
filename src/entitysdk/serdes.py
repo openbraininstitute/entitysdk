@@ -34,18 +34,41 @@ def deserialize_model_json(json: str | bytes, entity_type: type[TBaseModel]) -> 
     return entity_type.model_validate_json(json, extra=settings.deserialize_model_extra)
 
 
-def serialize_model(model: BaseModel) -> dict:
-    """Serialize entity into json."""
-    if isinstance(model, Activity):
-        return _serialize_activity(model)
+def serialize_model_create(model: BaseModel) -> dict:
+    """Serialize a model into a create (POST) payload.
 
+    ``None`` means "not provided": fields that are ``None`` are omitted, also in
+    nested models, so the server applies its defaults. Values inside free-form
+    dict fields are kept as they are.
+    """
+    return _serialize(model, exclude_none=True, exclude_unset=False)
+
+
+def serialize_model_update(model: BaseModel) -> dict:
+    """Serialize a model into an update (PATCH) payload.
+
+    Only fields explicitly set on the model are sent (via the constructor,
+    assignment, ``model_copy(update=...)``, or returned by the server). An
+    explicitly set ``None`` is kept, so nullable fields can be cleared.
+    """
+    return _serialize(model, exclude_none=False, exclude_unset=True)
+
+
+def serialize_model(model: BaseModel) -> dict:
+    """Serialize a model into a create payload (alias of ``serialize_model_create``)."""
+    return serialize_model_create(model)
+
+
+def _serialize(model: BaseModel, *, exclude_none: bool, exclude_unset: bool) -> dict:
     data = model.model_dump(
         mode="json",
         exclude=SERIALIZATION_EXCLUDE_KEYS,
-        exclude_none=False,
+        exclude_none=exclude_none,
+        exclude_unset=exclude_unset,
     )
-    processed = _convert_identifiables_to_ids(data)
-    return processed
+    if isinstance(model, Activity):
+        data = _convert_activity_entities_to_ids(data)
+    return _convert_identifiables_to_ids(data)
 
 
 def serialize_dict(data: dict) -> dict:
@@ -80,18 +103,11 @@ def _convert_identifiables_to_ids(data: dict) -> dict:
     return result
 
 
-def _serialize_activity(model: Activity) -> dict:
-    data = model.model_dump(
-        mode="json",
-        exclude=SERIALIZATION_EXCLUDE_KEYS,
-        exclude_none=False,
-    )
-
-    if used := data.pop("used"):
+def _convert_activity_entities_to_ids(data: dict) -> dict:
+    if (used := data.pop("used", None)) is not None:
         data["used_ids"] = [u["id"] for u in used]
 
-    if generated := data.pop("generated"):
+    if (generated := data.pop("generated", None)) is not None:
         data["generated_ids"] = [g["id"] for g in generated]
 
-    data = _convert_identifiables_to_ids(data)
     return data
