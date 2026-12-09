@@ -1,6 +1,7 @@
 """Common stuff."""
 
 import re
+from typing import Self
 from uuid import UUID
 
 from pydantic import BaseModel
@@ -25,6 +26,12 @@ class ProjectContext(BaseModel):
     # entitycore can deduce the vlab id from the project id
     # therefore it is not mandatory
     virtual_lab_id: UUID | None = None
+
+    @classmethod
+    def from_vlab_url(cls, url: str) -> Self:
+        """Construct a ProjectContext from a virtual lab url, discarding the environment."""
+        context, _ = parse_vlab_url(url)
+        return cls(**context.model_dump())
 
 
 def parse_vlab_url(url: str) -> tuple[ProjectContext, DeploymentEnvironment]:

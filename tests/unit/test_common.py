@@ -72,3 +72,14 @@ def test_parse_vlab_url(url, expected_context, expected_env):
 def test_parse_vlab_url__raises(url, expected_error, expected_msg):
     with pytest.raises(expected_error, match=expected_msg):
         test_module.parse_vlab_url(url)
+
+
+def test_project_context_from_vlab_url():
+    url = f"https://staging.openbraininstitute.org/app/virtual-lab/{VLAB_ID}/{PROJ_ID}"
+    context = test_module.ProjectContext.from_vlab_url(url)
+    assert context == test_module.ProjectContext(virtual_lab_id=VLAB_ID, project_id=PROJ_ID)
+
+
+def test_project_context_from_vlab_url_invalid():
+    with pytest.raises(EntitySDKError, match="Badly formed vlab url"):
+        test_module.ProjectContext.from_vlab_url("asdf")
