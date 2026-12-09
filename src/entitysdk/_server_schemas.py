@@ -952,6 +952,8 @@ class TaskActivityType(StrEnum):
     circuit_single_build__execution = "circuit_single_build__execution"
     memodel_build__config_generation = "memodel_build__config_generation"
     memodel_build__execution = "memodel_build__execution"
+    memodel_validation__config_generation = "memodel_validation__config_generation"
+    memodel_validation__execution = "memodel_validation__execution"
     em_cell_mesh_conversion__execution = "em_cell_mesh_conversion__execution"
 
 
@@ -1009,6 +1011,8 @@ class TaskConfigType(StrEnum):
     circuit_single_build__config = "circuit_single_build__config"
     memodel_build__campaign = "memodel_build__campaign"
     memodel_build__config = "memodel_build__config"
+    memodel_validation__campaign = "memodel_validation__campaign"
+    memodel_validation__config = "memodel_validation__config"
     em_cell_mesh_conversion__config = "em_cell_mesh_conversion__config"
 
 
