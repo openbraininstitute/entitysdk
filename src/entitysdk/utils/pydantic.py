@@ -2,7 +2,7 @@
 
 from typing import Any
 
-from pydantic import GetCoreSchemaHandler, GetPydanticSchema
+from pydantic import Field, GetCoreSchemaHandler, GetPydanticSchema
 from pydantic_core import core_schema
 
 
@@ -21,3 +21,14 @@ def _nullable_schema(source_type: Any, handler: GetCoreSchemaHandler) -> core_sc
 # ``# type: ignore[assignment]`` on the default only. Example:
 # ``entitysdk.models.core.Identifiable``.
 RuntimeNullableField = GetPydanticSchema(_nullable_schema)
+
+
+def _is_none(value: Any) -> bool:
+    return value is None
+
+
+# For fields that are ``T | None`` in the SDK (e.g. absent on non-expanded reads)
+# but optional and non-nullable on the entitycore ``*Create`` schema: drop the key
+# on serialize when the value is ``None`` so the server default applies instead of
+# rejecting ``null``. Use as ``Annotated[T | None, OmitIfNone] = None``.
+OmitIfNone = Field(exclude_if=_is_none)

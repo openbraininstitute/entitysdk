@@ -14,6 +14,7 @@ from entitysdk.models.ion_channel_model import IonChannelModel
 from entitysdk.models.license import License
 from entitysdk.models.mtype import MTypeClass
 from entitysdk.models.taxonomy import Species, Strain
+from entitysdk.utils.pydantic import OmitIfNone
 
 
 class EModel(NameDescriptionMixin, Entity):
@@ -80,6 +81,7 @@ class EModel(NameDescriptionMixin, Entity):
     ] = None
     ion_channel_models: Annotated[
         list[IonChannelModel] | None,
+        OmitIfNone,
         Field(
             description="List of ion channel models.",
         ),

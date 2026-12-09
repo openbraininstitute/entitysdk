@@ -7,6 +7,7 @@ from pydantic import Field
 from entitysdk.mixin import NameDescriptionMixin
 from entitysdk.models.entity import Entity
 from entitysdk.types import ID, TaskConfigType
+from entitysdk.utils.pydantic import OmitIfNone
 
 
 class TaskConfig(NameDescriptionMixin, Entity):
@@ -17,5 +18,6 @@ class TaskConfig(NameDescriptionMixin, Entity):
     meta: dict[str, Any]
     inputs: Annotated[
         list[Entity] | None,
+        OmitIfNone,
         Field(description="List of input entities."),
     ] = None
