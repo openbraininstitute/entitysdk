@@ -72,6 +72,7 @@ _ROUTES = {
     "SkeletonizationExecution": "skeletonization-execution",
     "Role": "role",
     "Species": "species",
+    "SpikeReportFile": "spike-report-file",
     "Strain": "strain",
     "Subject": "subject",
     "TaskActivity": "task-activity",
