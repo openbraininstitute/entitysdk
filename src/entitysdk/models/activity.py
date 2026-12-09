@@ -36,9 +36,9 @@ class Activity(Identifiable):
         Field(description="The status of the activity."),
     ] = ActivityStatus.done
     start_time: Annotated[
-        datetime,
+        datetime | None,
         Field(description="The time at which the activity started."),
-    ]
+    ] = None
     end_time: Annotated[
         datetime | None,
         Field(description="The time at which the activity ended."),

@@ -102,9 +102,24 @@ class E5(Identifiable):
     a: str | None = None
 
 
-def test_serialize_model_create__omits_none():
-    entity = E4(a=None, b=None, c={"k": None})
+def test_serialize_model_create__omits_unset_none():
+    entity = E4(c={"k": None})
     assert test_module.serialize_model_create(entity) == {"c": {"k": None}, "d": 1}
+
+
+def test_serialize_model_create__keeps_explicit_none():
+    entity = E4(a=None, b=None)
+    assert test_module.serialize_model_create(entity) == {"a": None, "b": None, "d": 1}
+
+    entity = E4.model_validate({"a": None})
+    assert test_module.serialize_model_create(entity) == {"a": None, "d": 1}
+
+
+def test_serialize_model_create__required_nullable_field():
+    class RequiredNullable(Struct):
+        a: int | None
+
+    assert test_module.serialize_model_create(RequiredNullable(a=None)) == {"a": None}
 
 
 def test_serialize_model_create__omits_none_in_nested_models():
@@ -116,6 +131,19 @@ def test_serialize_model_create__omits_none_in_nested_models():
         nested: Nested
 
     assert test_module.serialize_model_create(Parent(nested=Nested())) == {"nested": {"y": 2}}
+    assert test_module.serialize_model_create(Parent(nested=Nested(x=None))) == {
+        "nested": {"x": None, "y": 2}
+    }
+
+    class ParentList(Struct):
+        items: list[Nested]
+        mapping: dict[str, Nested]
+
+    entity = ParentList(items=[Nested(), Nested(x=None)], mapping={"k": Nested()})
+    assert test_module.serialize_model_create(entity) == {
+        "items": [{"y": 2}, {"x": None, "y": 2}],
+        "mapping": {"k": {"y": 2}},
+    }
 
 
 def test_serialize_model_update__sends_only_set_fields():
@@ -154,3 +182,14 @@ def test_serialize_model_update__activity():
 
 def test_serialize_dict__keeps_none():
     assert test_module.serialize_dict({"a": None, "b": 1}) == {"a": None, "b": 1}
+
+
+def test_deserialize_activity__null_start_time():
+    from entitysdk.models import SimulationExecution, TaskActivity
+
+    data = {"id": str(MOCK_UUID), "start_time": None, "used": [], "generated": []}
+
+    assert test_module.deserialize_model(data, SimulationExecution).start_time is None
+    activity = test_module.deserialize_model({**data, "task_activity_type": None}, TaskActivity)
+    assert activity.start_time is None
+    assert activity.task_activity_type is None

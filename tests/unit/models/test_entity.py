@@ -23,6 +23,7 @@ def test_entity_subclasses_model_validate_without_explicit_rebuild():
     )
     morphology = CellMorphology.model_validate(
         {
+            "location": None,
             "name": "morph",
             "description": "",
             "cell_morphology_protocol": {

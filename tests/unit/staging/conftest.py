@@ -376,6 +376,7 @@ def cell_morphology_protocol():
 @pytest.fixture
 def cell_morphology(brain_region, subject, mtype, cell_morphology_protocol):
     return CellMorphology(
+        location=None,
         id=uuid.uuid4(),
         name="cell-morphology",
         description="cell-morphology-description",
