@@ -18,6 +18,16 @@ L = logging.getLogger(__name__)
 CHUNK_SIZE = 10_000_000
 
 
+def _spike_datasets(name: str, group: object) -> tuple[h5py.Dataset, h5py.Dataset]:
+    """Return the node_ids and timestamps datasets of a population group."""
+    if isinstance(group, h5py.Group):
+        node_ids, timestamps = group.get("node_ids"), group.get("timestamps")
+        if isinstance(node_ids, h5py.Dataset) and isinstance(timestamps, h5py.Dataset):
+            return node_ids, timestamps
+    msg = f"Population {name!r} must have 'node_ids' and 'timestamps' datasets"
+    raise TypeError(msg)
+
+
 def read_spike_report_metadata(spike_file: Path) -> dict:
     """Read the metadata of a SONATA spike file.
 
@@ -33,8 +43,12 @@ def read_spike_report_metadata(spike_file: Path) -> dict:
     node_populations: list[NodePopulationSpikes] = []
     t_start, t_end = np.inf, -np.inf
     with h5py.File(spike_file, "r") as f:
-        for name, group in f["spikes"].items():
-            node_ids, timestamps = group["node_ids"], group["timestamps"]
+        spikes = f["spikes"]
+        if not isinstance(spikes, h5py.Group):
+            msg = f"Spike file {spike_file} has no 'spikes' group"
+            raise TypeError(msg)
+        for name, group in spikes.items():
+            node_ids, timestamps = _spike_datasets(name, group)
             if len(node_ids) != len(timestamps):
                 msg = (
                     f"Population {name!r} has {len(node_ids)} node ids and {len(timestamps)} times"

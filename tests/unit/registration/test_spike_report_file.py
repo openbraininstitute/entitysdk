@@ -122,3 +122,25 @@ def test_register_spike_report_file(client, httpx_mock, api_url, spike_file):
     upload_content = requests["upload"].read()
     assert f'name="label"\r\n\r\n{AssetLabel.spike_report}'.encode() in upload_content
     assert ContentType.application_x_hdf5.encode() in upload_content
+
+
+def test_read_spike_report_metadata_not_a_spike_file(tmp_path):
+    spike_file = tmp_path / "spikes.h5"
+    with h5py.File(spike_file, "w") as f:
+        f.create_dataset("spikes", data=[1, 2])
+
+    with pytest.raises(TypeError, match="has no 'spikes' group"):
+        test_module.read_spike_report_metadata(spike_file)
+
+
+@pytest.mark.parametrize("population_is_group", [True, False])
+def test_read_spike_report_metadata_missing_dataset(tmp_path, population_is_group):
+    spike_file = tmp_path / "spikes.h5"
+    with h5py.File(spike_file, "w") as f:
+        if population_is_group:
+            f.create_group("spikes/thalamus").create_dataset("node_ids", data=[1])
+        else:
+            f.create_group("spikes").create_dataset("thalamus", data=[1])
+
+    with pytest.raises(TypeError, match="must have 'node_ids' and 'timestamps' datasets"):
+        test_module.read_spike_report_metadata(spike_file)
