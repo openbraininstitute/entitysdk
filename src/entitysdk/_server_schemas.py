@@ -467,6 +467,7 @@ class EntityRoute(StrEnum):
     extracellular_recording = "extracellular-recording"
     generic_dataset = "generic-dataset"
     optical_physiology_recording = "optical-physiology-recording"
+    spike_report_file = "spike-report-file"
 
 
 class EntityType(StrEnum):
@@ -515,6 +516,7 @@ class EntityType(StrEnum):
     extracellular_recording = "extracellular_recording"
     generic_dataset = "generic_dataset"
     optical_physiology_recording = "optical_physiology_recording"
+    spike_report_file = "spike_report_file"
 
 
 class EntityTypeWithBrainRegion(StrEnum):
@@ -863,6 +865,15 @@ class SlicingDirectionType(StrEnum):
     custom = "custom"
 
 
+class SpikeReportFileReadExpand(StrEnum):
+    generated_from_derivations = "generated_from_derivations"
+    generated_from_derivations_unspecified = "generated_from_derivations:unspecified"
+    used_by_derivations = "used_by_derivations"
+    used_by_derivations_research_log_input = "used_by_derivations:research_log_input"
+    used_by_derivations_research_log_output = "used_by_derivations:research_log_output"
+    used_by_derivations_unspecified = "used_by_derivations:unspecified"
+
+
 class StainingType(StrEnum):
     golgi = "golgi"
     nissl = "nissl"
@@ -952,6 +963,8 @@ class TaskActivityType(StrEnum):
     circuit_single_build__execution = "circuit_single_build__execution"
     memodel_build__config_generation = "memodel_build__config_generation"
     memodel_build__execution = "memodel_build__execution"
+    memodel_validation__config_generation = "memodel_validation__config_generation"
+    memodel_validation__execution = "memodel_validation__execution"
     em_cell_mesh_conversion__execution = "em_cell_mesh_conversion__execution"
 
 
@@ -1009,6 +1022,8 @@ class TaskConfigType(StrEnum):
     circuit_single_build__config = "circuit_single_build__config"
     memodel_build__campaign = "memodel_build__campaign"
     memodel_build__config = "memodel_build__config"
+    memodel_validation__campaign = "memodel_validation__campaign"
+    memodel_validation__config = "memodel_validation__config"
     em_cell_mesh_conversion__config = "em_cell_mesh_conversion__config"
 
 

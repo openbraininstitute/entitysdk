@@ -100,3 +100,12 @@ def test_task_types_include_em_cell_mesh_conversion():
     assert TaskActivityType.em_cell_mesh_conversion__execution.value == (
         "em_cell_mesh_conversion__execution"
     )
+
+
+def test_task_types_include_memodel_validation():
+    assert TaskConfigType.memodel_validation__campaign.value == "memodel_validation__campaign"
+    assert TaskConfigType.memodel_validation__config.value == "memodel_validation__config"
+    assert TaskActivityType.memodel_validation__config_generation.value == (
+        "memodel_validation__config_generation"
+    )
+    assert TaskActivityType.memodel_validation__execution.value == "memodel_validation__execution"
