@@ -72,6 +72,7 @@ from entitysdk.models.skeletonization_campaign import SkeletonizationCampaign
 from entitysdk.models.skeletonization_config import SkeletonizationConfig
 from entitysdk.models.skeletonization_config_generation import SkeletonizationConfigGeneration
 from entitysdk.models.skeletonization_execution import SkeletonizationExecution
+from entitysdk.models.spike_report_file import NodePopulationSpikes, SpikeReportFile
 from entitysdk.models.subject import Subject
 from entitysdk.models.synaptome import SingleNeuronSynaptome
 from entitysdk.models.task_activity import TaskActivity
@@ -132,6 +133,7 @@ __all__ = [
     "MTypeClass",
     "MTypeClassification",
     "NeuronBlock",
+    "NodePopulationSpikes",
     "OpticalPhysiologyRecording",
     "Organization",
     "Person",
@@ -155,6 +157,7 @@ __all__ = [
     "SkeletonizationExecution",
     "SlicingDirectionType",
     "Species",
+    "SpikeReportFile",
     "Strain",
     "Subject",
     "UseIon",
