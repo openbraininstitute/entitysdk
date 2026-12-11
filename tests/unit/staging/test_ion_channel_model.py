@@ -1,7 +1,10 @@
 import json
+import math
 import uuid
+from itertools import pairwise
 
 import h5py
+import pytest
 
 import entitysdk.staging.ion_channel_model as icm
 from entitysdk import models, types
@@ -95,21 +98,17 @@ def test_create_simple_soma_morphology(tmp_path):
         output_file=output_path,
         radius=radius,
     )
-    assert (output_path).exists()
+    lines = output_path.read_text().splitlines()
+    assert lines[:3] == ['("CellBody"', "  (Color Red)", "  (CellBody)"]
+    assert lines[-1] == ")"
 
-    with open(output_path) as f:
-        content = f.read()
-
-    assert content == (
-        '("CellBody"\n'
-        "  (Color Red)\n"
-        "  (CellBody)\n"
-        f"  ( {-radius} {-radius} 0 {radius} )\n"
-        f"  ( {radius} {-radius} 0 {radius} )\n"
-        f"  ( {radius} {radius} 0 {radius} )\n"
-        f"  ( {-radius} {radius} 0 {radius} )\n"
-        ")\n"
-    )
+    # the outline is a circle: evenly spaced points, all at the radius from the center
+    points = [tuple(float(value) for value in line.split()[1:4]) for line in lines[3:-1]]
+    assert len(points) == 100
+    assert all(math.hypot(x, y) == pytest.approx(radius, abs=1e-5) for x, y, _ in points)
+    assert all(z == 0 for *_, z in points)
+    spacing = pytest.approx(2 * radius * math.sin(math.pi / 100), abs=1e-5)
+    assert all(math.dist(a, b) == spacing for a, b in pairwise([*points, points[0]]))
 
 
 def test_find_conductance_or_max_permeability_name():

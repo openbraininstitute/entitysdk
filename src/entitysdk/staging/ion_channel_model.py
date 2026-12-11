@@ -1,6 +1,7 @@
 """Staging functions for Single-Cell."""
 
 import logging
+import math
 from pathlib import Path
 
 from entitysdk import Client
@@ -17,6 +18,8 @@ from entitysdk.utils.filesystem import create_dir
 L = logging.getLogger(__name__)
 
 DEFAULT_CIRCUIT_CONFIG_FILENAME = "circuit_config.json"
+
+SOMA_OUTLINE_POINTS = 100
 
 HOC_TEMPLATE = """
 {{load_file("stdrun.hoc")}}
@@ -186,7 +189,10 @@ endtemplate cell
 
 # -- staging / creating sonata file functions -- #
 def create_simple_soma_morphology(output_file: Path, radius: float = 10.0):
-    """Create a simple soma morphology file in ASC format.
+    """Create a simple round soma morphology file in ASC format.
+
+    The outline is a circle of many points because NEURON imports a square one unreliably: the
+    soma area jumps between about 0.6 and 1.1 times that of a sphere as the radius changes.
 
     Args:
         output_file (Path): Path to the output morphology file.
@@ -196,12 +202,14 @@ def create_simple_soma_morphology(output_file: Path, radius: float = 10.0):
         '("CellBody"\n',
         "  (Color Red)\n",
         "  (CellBody)\n",
-        f"  ( {-radius} {-radius} 0 {radius} )\n",
-        f"  ( {radius} {-radius} 0 {radius} )\n",
-        f"  ( {radius} {radius} 0 {radius} )\n",
-        f"  ( {-radius} {radius} 0 {radius} )\n",
-        ")\n",
     ]
+    # go once around the circle in equal steps
+    for i in range(SOMA_OUTLINE_POINTS):
+        angle = 2 * math.pi * i / SOMA_OUTLINE_POINTS
+        x = radius * math.cos(angle)
+        y = radius * math.sin(angle)
+        lines.append(f"  ( {x:.6f} {y:.6f} 0 {radius} )\n")
+    lines.append(")\n")
 
     output_file.write_text("".join(lines), encoding="utf-8")
 
