@@ -23,7 +23,7 @@ class CellMorphology(NameDescriptionMixin, ScientificArtifact):
     location: Annotated[
         BrainLocation | None,
         Field(description="The location of the morphology in the brain."),
-    ] = None
+    ]
     mtypes: Annotated[
         list[MTypeClass] | None,
         Field(description="The mtype classes of the morphology."),

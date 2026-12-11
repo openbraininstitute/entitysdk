@@ -59,6 +59,7 @@ def test_download_morphology(
     )
 
     morphology = CellMorphology(
+        location=None,
         id=morph_id,
         name="foo",
         description="",
@@ -131,6 +132,7 @@ def test_download_morphology_selects_asset_by_label(
         )
 
     morphology = CellMorphology(
+        location=None,
         id=morph_id,
         name="foo",
         description="",

@@ -192,6 +192,7 @@ def test_download_memodel(
         },
         validation_status=ValidationStatus.done,
         morphology=CellMorphology(
+            location=None,
             id=morph_id,
             name="foo",
             description="",

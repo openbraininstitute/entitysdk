@@ -234,6 +234,7 @@ def entity(entity_id, public_asset_file_metadata, public_asset_directory_metadat
         name="protocol", description="", generation_type=CellMorphologyGenerationType.placeholder
     )
     return CellMorphology(
+        location=None,
         id=entity_id,
         name="morphology",
         description="morphology",

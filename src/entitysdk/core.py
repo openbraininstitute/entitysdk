@@ -284,7 +284,7 @@ def register_entity(
     """Register entity."""
     url = get_entities_endpoint(api_url=api_url, entity_type=type(entity), admin=admin)
 
-    json_data = serdes.serialize_model(entity)
+    json_data = serdes.serialize_model_create(entity)
 
     response = make_db_api_request(
         url=url,
@@ -312,7 +312,7 @@ def update_entity(
     if isinstance(attrs_or_entity, dict):
         json_data = serdes.serialize_dict(attrs_or_entity)
     else:
-        json_data = serdes.serialize_model(attrs_or_entity)
+        json_data = serdes.serialize_model_update(attrs_or_entity)
 
     url = get_entities_endpoint(
         api_url=api_url,

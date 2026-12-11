@@ -1,7 +1,8 @@
 """Serialization and deserialization of entities."""
 
-from typing import TypeVar
+from typing import Any, TypeVar
 
+from pydantic import BaseModel as PydanticBaseModel
 from pydantic import TypeAdapter
 
 from entitysdk.config import settings
@@ -34,18 +35,63 @@ def deserialize_model_json(json: str | bytes, entity_type: type[TBaseModel]) -> 
     return entity_type.model_validate_json(json, extra=settings.deserialize_model_extra)
 
 
-def serialize_model(model: BaseModel) -> dict:
-    """Serialize entity into json."""
-    if isinstance(model, Activity):
-        return _serialize_activity(model)
+def serialize_model_create(model: BaseModel) -> dict:
+    """Serialize a model into a create (POST) payload.
 
-    data = model.model_dump(
-        mode="json",
-        exclude=SERIALIZATION_EXCLUDE_KEYS,
-        exclude_none=False,
-    )
-    processed = _convert_identifiables_to_ids(data)
-    return processed
+    Fields that are ``None`` only because they were never set are omitted, also in
+    nested models, so the server applies its defaults. A ``None`` set explicitly is
+    sent as ``null`` (entitycore has required fields that accept ``null``). Values
+    inside free-form dict fields are kept as they are.
+    """
+    exclude = dict.fromkeys(SERIALIZATION_EXCLUDE_KEYS, True) | _unset_none_fields(model)
+    return _serialize(model, exclude=exclude, exclude_unset=False)
+
+
+def serialize_model_update(model: BaseModel) -> dict:
+    """Serialize a model into an update (PATCH) payload.
+
+    Only fields explicitly set on the model are sent (via the constructor,
+    assignment, ``model_copy(update=...)``, or returned by the server). An
+    explicitly set ``None`` is kept, so nullable fields can be cleared.
+    """
+    return _serialize(model, exclude=SERIALIZATION_EXCLUDE_KEYS, exclude_unset=True)
+
+
+def serialize_model(model: BaseModel) -> dict:
+    """Serialize a model into a create payload (alias of ``serialize_model_create``)."""
+    return serialize_model_create(model)
+
+
+def _serialize(model: BaseModel, *, exclude: set[str] | dict, exclude_unset: bool) -> dict:
+    data = model.model_dump(mode="json", exclude=exclude, exclude_unset=exclude_unset)
+    if isinstance(model, Activity):
+        data = _convert_activity_entities_to_ids(data)
+    return _convert_identifiables_to_ids(data)
+
+
+def _unset_none_fields(model: PydanticBaseModel) -> dict:
+    """Build a ``model_dump`` exclude spec for fields that are ``None`` and were never set."""
+    exclude: dict = {}
+    for name in type(model).model_fields:
+        value = getattr(model, name)
+        if value is None:
+            if name not in model.model_fields_set:
+                exclude[name] = True
+        elif nested := _nested_unset_none_fields(value):
+            exclude[name] = nested
+    return exclude
+
+
+def _nested_unset_none_fields(value: Any) -> dict:
+    if isinstance(value, PydanticBaseModel):
+        return _unset_none_fields(value)
+    if isinstance(value, list | tuple):
+        items = enumerate(value)
+    elif isinstance(value, dict):
+        items = value.items()
+    else:
+        return {}
+    return {key: spec for key, item in items if (spec := _nested_unset_none_fields(item))}
 
 
 def serialize_dict(data: dict) -> dict:
@@ -80,18 +126,11 @@ def _convert_identifiables_to_ids(data: dict) -> dict:
     return result
 
 
-def _serialize_activity(model: Activity) -> dict:
-    data = model.model_dump(
-        mode="json",
-        exclude=SERIALIZATION_EXCLUDE_KEYS,
-        exclude_none=False,
-    )
-
-    if used := data.pop("used"):
+def _convert_activity_entities_to_ids(data: dict) -> dict:
+    if (used := data.pop("used", None)) is not None:
         data["used_ids"] = [u["id"] for u in used]
 
-    if generated := data.pop("generated"):
+    if (generated := data.pop("generated", None)) is not None:
         data["generated_ids"] = [g["id"] for g in generated]
 
-    data = _convert_identifiables_to_ids(data)
     return data
