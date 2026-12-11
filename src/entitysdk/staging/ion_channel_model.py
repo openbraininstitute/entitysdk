@@ -19,7 +19,8 @@ L = logging.getLogger(__name__)
 
 DEFAULT_CIRCUIT_CONFIG_FILENAME = "circuit_config.json"
 
-SOMA_OUTLINE_POINTS = 100
+# enough for NEURON to compute a stable soma area; multiples of 4 make it jump with the radius
+SOMA_OUTLINE_POINTS = 10
 
 HOC_TEMPLATE = """
 {{load_file("stdrun.hoc")}}
@@ -191,8 +192,8 @@ endtemplate cell
 def create_simple_soma_morphology(output_file: Path, radius: float = 10.0):
     """Create a simple round soma morphology file in ASC format.
 
-    The outline is a circle of many points because NEURON imports a square one unreliably: the
-    soma area jumps between about 0.6 and 1.1 times that of a sphere as the radius changes.
+    The outline is a 10-point circle because NEURON imports a square one unreliably: the soma
+    area jumps between about 0.6 and 1.1 times that of a sphere as the radius changes.
 
     Args:
         output_file (Path): Path to the output morphology file.

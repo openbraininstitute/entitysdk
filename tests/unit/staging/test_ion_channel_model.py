@@ -104,10 +104,10 @@ def test_create_simple_soma_morphology(tmp_path):
 
     # the outline is a circle: evenly spaced points, all at the radius from the center
     points = [tuple(float(value) for value in line.split()[1:4]) for line in lines[3:-1]]
-    assert len(points) == 100
+    assert len(points) == 10
     assert all(math.hypot(x, y) == pytest.approx(radius, abs=1e-5) for x, y, _ in points)
     assert all(z == 0 for *_, z in points)
-    spacing = pytest.approx(2 * radius * math.sin(math.pi / 100), abs=1e-5)
+    spacing = pytest.approx(2 * radius * math.sin(math.pi / 10), abs=1e-5)
     assert all(math.dist(a, b) == spacing for a, b in pairwise([*points, points[0]]))
 
 
